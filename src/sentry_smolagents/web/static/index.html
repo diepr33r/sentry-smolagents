@@ -3,131 +3,185 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sentry × smolagents · AI Agent Tracing &amp; V2 Optimization Demo</title>
+  <title>Sentry × smolagents — Agent tracing workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0d0a16;
-      --bg-elev: #161124;
-      --bg-card: #1d1730;
-      --bg-input: #120e1e;
-      --border: #2f264a;
-      --border-strong: #463870;
-      --text: #f3f0ff;
-      --text-muted: #a69cc4;
-      --accent: #7553ff;
-      --accent-soft: rgba(117, 83, 255, 0.16);
-      --accent-light: #b29cff;
-      --emerald: #10b981;
-      --emerald-soft: rgba(16, 185, 129, 0.15);
-      --rose: #f43f5e;
-      --rose-soft: rgba(244, 63, 94, 0.16);
-      --amber: #f59e0b;
-      --amber-soft: rgba(245, 158, 11, 0.16);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --bg: #141415;
+      --surface-deep: #0f0f10;
+      --surface: #19191b;
+      --surface-raised: #232325;
+      --surface-hover: #2a2a2e;
+      --border: rgba(237, 237, 237, 0.08);
+      --border-strong: rgba(237, 237, 237, 0.14);
+
+      --text-primary: #ededed;
+      --text-secondary: #a1a1a6;
+      --text-muted: #85858b;
+
+      --accent: #7c66dc;
+      --accent-ink: #b4a7f5;
+      --accent-soft: rgba(124, 102, 220, 0.12);
+      --accent-border: rgba(124, 102, 220, 0.36);
+
+      --positive: #4cc38a;
+      --positive-soft: rgba(76, 195, 138, 0.12);
+      --negative: #e5484d;
+      --negative-soft: rgba(229, 72, 77, 0.12);
+
+      --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       font-family: var(--sans);
-      background: radial-gradient(circle at top right, #1e1338 0%, var(--bg) 52%);
-      color: var(--text);
-      min-height: 100vh;
+      font-size: 14px;
       line-height: 1.5;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
 
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Header: 56px quiet instrument bar */
     header {
       position: sticky;
       top: 0;
       z-index: 20;
-      backdrop-filter: blur(12px);
-      background: rgba(13, 10, 22, 0.85);
+      height: 56px;
+      background-color: var(--surface-deep);
       border-bottom: 1px solid var(--border);
     }
 
     .header-inner {
-      max-width: 1320px;
+      max-width: 1440px;
+      height: 100%;
       margin: 0 auto;
-      padding: 14px 24px;
+      padding: 0 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      flex-wrap: wrap;
     }
 
     .brand {
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
     }
 
-    .brand-logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #7553ff, #e1567c);
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background-color: var(--surface-raised);
+      border: 1px solid var(--border-strong);
       display: grid;
       place-items: center;
-      font-weight: 800;
-      font-size: 16px;
-      color: white;
-      box-shadow: 0 0 18px rgba(117, 83, 255, 0.45);
+      color: var(--accent-ink);
+      flex-shrink: 0;
     }
 
-    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
-    .brand-sub { font-size: 12px; color: var(--text-muted); }
+    .brand-text {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-weight: 500;
+      font-size: 16px;
+      line-height: 1;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     .tabs {
-      display: flex;
-      background: var(--bg-elev);
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       padding: 4px;
       gap: 4px;
     }
 
     .tab-btn {
+      height: 28px;
       border: none;
       background: transparent;
-      color: var(--text-muted);
-      padding: 8px 16px;
-      border-radius: 7px;
-      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      font-weight: 500;
       font-size: 13px;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: color 150ms var(--ease), background-color 150ms var(--ease);
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
     }
 
     .tab-btn.active {
-      background: var(--accent);
-      color: #fff;
-      box-shadow: 0 2px 10px rgba(117, 83, 255, 0.4);
+      background-color: var(--surface-raised);
+      color: var(--text-primary);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
-    .status-pill {
+    .status-meta {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
+      font-family: var(--mono);
       font-size: 12px;
-      color: var(--text-muted);
-      padding: 6px 11px;
-      border-radius: 999px;
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
-    .dot {
+    .status-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 8px var(--emerald);
+      background-color: var(--positive);
+      flex-shrink: 0;
+    }
+
+    .status-dot.offline {
+      background-color: var(--negative);
     }
 
     main {
-      max-width: 1320px;
+      max-width: 1440px;
       margin: 0 auto;
       padding: 24px;
     }
@@ -135,12 +189,16 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
+    /* Surfaces & Cards */
     .card {
-      background: var(--bg-card);
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--radius-lg);
       padding: 20px;
-      margin-bottom: 20px;
+    }
+
+    .card + .card {
+      margin-top: 20px;
     }
 
     .card-header {
@@ -148,89 +206,146 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       flex-wrap: wrap;
     }
 
     .card-title {
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 500;
+      line-height: 20px;
       margin: 0;
+      color: var(--text-primary);
     }
 
-    .hero-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .hero-btn {
-      text-align: left;
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      color: var(--text);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .hero-btn:hover, .hero-btn.selected {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .hero-tag {
-      display: inline-block;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--accent-light);
-      margin-bottom: 4px;
-    }
-
-    .hero-desc {
+    .card-meta {
       font-size: 12px;
       color: var(--text-muted);
     }
 
+    /* Playground 2-column workbench */
+    .workbench {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .workbench {
+        grid-template-columns: 1fr;
+      }
+      .brand-sub { display: none; }
+    }
+
+    /* Hero task selector */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .hero-grid { grid-template-columns: 1fr; }
+    }
+
+    .hero-btn {
+      text-align: left;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+    }
+
+    .hero-btn:hover {
+      border-color: var(--border-strong);
+      background-color: var(--surface-raised);
+    }
+
+    .hero-btn.selected {
+      border-color: var(--accent-border);
+      background-color: var(--accent-soft);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .hero-code {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent-ink);
+    }
+
+    .hero-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .hero-desc {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    /* Form controls */
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
     }
 
     label {
       display: block;
       font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 5px;
+      font-weight: 500;
+      line-height: 16px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
     }
 
     select, input[type="text"], textarea {
       width: 100%;
-      background: var(--bg-input);
+      background-color: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      color: var(--text);
-      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      padding: 8px 12px;
       font-size: 13px;
-      font-family: var(--sans);
-      outline: none;
+      line-height: 20px;
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
     }
 
-    select:focus, input:focus, textarea:focus {
+    select, input[type="text"] {
+      height: 36px;
+    }
+
+    select:hover, input[type="text"]:hover, textarea:hover {
+      border-color: var(--border-strong);
+    }
+
+    select:focus, input[type="text"]:focus, textarea:focus {
+      outline: none;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(117, 83, 255, 0.2);
     }
 
     textarea {
-      min-height: 86px;
+      min-height: 96px;
       resize: vertical;
-      line-height: 1.45;
     }
 
     .conv-row {
@@ -239,154 +354,495 @@
       align-items: center;
     }
 
+    .turn-pills {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .turn-pill {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .turn-pill.active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+
+    /* Buttons */
     .actions-row {
       display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
       align-items: center;
-      margin-top: 14px;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
     }
 
     .btn {
-      border: none;
-      border-radius: 9px;
-      padding: 10px 18px;
-      font-weight: 600;
+      height: 36px;
+      border-radius: var(--radius-md);
+      padding: 0 16px;
+      font-weight: 500;
       font-size: 13px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
-      transition: all 0.15s ease;
+      border: 1px solid transparent;
+      transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
     }
 
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
 
     .btn-primary {
-      background: linear-gradient(135deg, #7553ff, #5b38e6);
-      color: #fff;
-      box-shadow: 0 4px 14px rgba(117, 83, 255, 0.35);
+      background-color: var(--text-primary);
+      color: var(--bg);
     }
 
-    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-
-    .btn-compare {
-      background: var(--emerald-soft);
-      color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.45);
+    .btn-primary:hover:not(:disabled) {
+      background-color: #ffffff;
     }
 
-    .btn-compare:hover:not(:disabled) { background: rgba(16, 185, 129, 0.25); }
+    .btn-secondary {
+      background-color: var(--surface-raised);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--surface-hover);
+    }
 
     .btn-ghost {
-      background: var(--bg-elev);
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-      padding: 8px 12px;
+      height: 36px;
+      padding: 0 12px;
+      background-color: transparent;
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background-color: var(--surface-raised);
+    }
+
+    .btn-sm {
+      height: 28px;
+      padding: 0 12px;
       font-size: 12px;
     }
 
-    .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: var(--border-strong); }
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 6px;
+      height: 20px;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      background-color: rgba(20, 20, 21, 0.14);
+      color: var(--bg);
+      border: 1px solid rgba(20, 20, 21, 0.22);
+    }
 
-    .results-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Inspector / Pre-flight & Live Results */
+    .inspector-stack {
+      display: flex;
+      flex-direction: column;
       gap: 16px;
     }
 
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--bg);
+      overflow: hidden;
     }
 
-    .badge-v2 { background: var(--accent-soft); color: var(--accent-light); border: 1px solid rgba(117, 83, 255, 0.4); }
-    .badge-v1 { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
-    .badge-pass { background: var(--emerald-soft); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
-    .badge-fail { background: var(--rose-soft); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
-    .badge-warn { background: var(--amber-soft); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .kv-row:last-child { border-bottom: none; }
+    .kv-key { color: var(--text-muted); }
+    .kv-val { font-family: var(--mono); font-size: 12px; color: var(--text-primary); text-align: right; }
+
+    .span-tree {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 20px;
+      color: var(--text-secondary);
+    }
+
+    .span-node {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0;
+    }
+
+    .span-op { color: var(--accent-ink); }
+    .span-indent-1 { padding-left: 16px; }
+    .span-indent-2 { padding-left: 32px; }
+
+    /* Quiet tags */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background-color: var(--surface-raised);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .tag-accent {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+
+    .tag-pass {
+      background-color: var(--positive-soft);
+      border-color: rgba(76, 195, 138, 0.3);
+      color: var(--positive);
+    }
+
+    .tag-fail {
+      background-color: var(--negative-soft);
+      border-color: rgba(229, 72, 77, 0.3);
+      color: var(--negative);
+    }
+
+    .tag-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
 
     .trace-banner {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       flex-wrap: wrap;
-      gap: 10px;
-      background: var(--bg-elev);
+      background-color: var(--bg);
       border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      padding: 12px;
       margin: 12px 0;
     }
 
     .trace-id {
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--accent-light);
+      color: var(--text-primary);
       word-break: break-all;
     }
 
-    .sentry-link {
+    .trace-link {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      height: 28px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
       text-decoration: none;
-      background: var(--accent);
-      color: #fff;
-      padding: 6px 12px;
-      border-radius: 7px;
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-ink);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
     }
 
-    .sentry-link:hover { filter: brightness(1.1); }
+    .trace-link:hover {
+      background-color: rgba(124, 102, 220, 0.22);
+      color: var(--text-primary);
+    }
 
     .metrics-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
       gap: 8px;
       margin: 12px 0;
     }
 
     .metric-box {
-      background: var(--bg-elev);
+      background-color: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      padding: 12px;
     }
 
-    .metric-label { font-size: 11px; color: var(--text-muted); }
-    .metric-val { font-size: 18px; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
-    .metric-sub { font-size: 11px; color: var(--text-muted); font-family: var(--mono); }
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 16px;
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 24px;
+      margin-top: 4px;
+      color: var(--text-primary);
+    }
+
+    .metric-sub {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
 
     .answer-box {
-      background: var(--bg-input);
+      background-color: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
+      border-radius: var(--radius-md);
+      padding: 12px;
       font-size: 13px;
+      line-height: 20px;
       white-space: pre-wrap;
       word-break: break-word;
-      max-height: 260px;
+      max-height: 220px;
       overflow-y: auto;
+      color: var(--text-primary);
     }
 
     .error-box {
-      margin-top: 10px;
-      background: var(--rose-soft);
-      border: 1px solid rgba(244, 63, 94, 0.45);
-      border-radius: 9px;
-      padding: 10px 12px;
+      margin-top: 12px;
+      background-color: var(--negative-soft);
+      border: 1px solid rgba(229, 72, 77, 0.3);
+      border-radius: var(--radius-md);
+      padding: 12px;
       font-family: var(--mono);
       font-size: 12px;
-      color: #fecdd3;
+      color: #f8b4b7;
     }
 
+    /* Analytics stat row + hero comparison chart */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .stat-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 16px;
+    }
+
+    .stat-figure {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 32px;
+      margin-top: 8px;
+      color: var(--text-primary);
+    }
+
+    .stat-figure.accent { color: var(--accent-ink); }
+    .stat-figure.positive { color: var(--positive); }
+
+    .stat-delta {
+      font-size: 12px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    /* Comparison chart (The Moment in Tab 2) */
+    .chart-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .chart-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+    }
+
+    .chart-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr) 128px;
+      gap: 16px;
+      align-items: center;
+    }
+
+    @media (max-width: 780px) {
+      .chart-row { grid-template-columns: 1fr; gap: 8px; }
+    }
+
+    .chart-row-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chart-row-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .chart-bars {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 4px 0;
+      background-image: linear-gradient(
+        to right,
+        var(--border) 1px,
+        transparent 1px
+      );
+      background-size: 25% 100%;
+    }
+
+    .chart-bar-track {
+      height: 10px;
+      width: 100%;
+      background-color: var(--bg);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .chart-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+    }
+
+    .chart-bar-v1 { background-color: #52525b; }
+    .chart-bar-v2 { background-color: var(--accent); }
+
+    .chart-row-nums {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      text-align: right;
+      color: var(--text-secondary);
+      line-height: 18px;
+    }
+
+    .chart-axis {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr) 128px;
+      gap: 16px;
+      margin-top: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .chart-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Tables */
     .table-wrap { overflow-x: auto; }
 
     table {
@@ -404,80 +860,91 @@
 
     th {
       color: var(--text-muted);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      background: rgba(18, 14, 30, 0.65);
+      font-size: 12px;
+      font-weight: 500;
+      background-color: var(--surface-deep);
     }
 
-    td.num, th.num { text-align: right; font-family: var(--mono); }
-
-    .bar-track {
-      width: 110px;
-      height: 8px;
-      background: var(--bg-input);
-      border-radius: 999px;
-      overflow: hidden;
-      display: inline-block;
-      vertical-align: middle;
-      margin-right: 8px;
+    tbody tr {
+      transition: background-color 120ms var(--ease);
     }
 
-    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
-    .bar-fill.pass { background: var(--emerald); }
+    tbody tr:hover {
+      background-color: rgba(237, 237, 237, 0.03);
+    }
 
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    td.mono {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .table-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent-ink);
+      text-decoration: none;
+    }
+
+    .table-link:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+    }
+
+    .sub-heading {
+      margin: 20px 0 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
     }
 
     .spinner {
       display: inline-block;
       width: 14px;
       height: 14px;
-      border: 2px solid rgba(255,255,255,0.3);
-      border-top-color: #fff;
+      border: 2px solid rgba(237, 237, 237, 0.2);
+      border-top-color: var(--text-primary);
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
     }
 
     @keyframes spin { to { transform: rotate(360deg); } }
-
-    .muted { color: var(--text-muted); font-size: 13px; }
-    .turn-pills { display: flex; gap: 6px; margin-top: 6px; }
-    .turn-pill {
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-input);
-      color: var(--text-muted);
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .turn-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   </style>
 </head>
 <body>
   <header>
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-logo">S</div>
-        <div>
-          <div class="brand-title">Sentry × smolagents</div>
-          <div class="brand-sub">AI Agent Tracing · CodeAgent vs ToolCallingAgent · V1 → V2 Optimization</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3L3 19h5a4 4 0 0 0-4-4" />
+            <path d="M12 3l9 16h-5" />
+            <path d="M12 11a8 8 0 0 1 8 8" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Sentry × smolagents</span>
+          <span class="brand-sub">Agent tracing workbench</span>
         </div>
       </div>
 
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="playground">Live Playground</button>
-        <button class="tab-btn" data-tab="analytics">Benchmark Analytics</button>
-      </div>
+      <nav class="tabs" aria-label="Primary views">
+        <button class="tab-btn active" data-tab="playground" type="button">Live playground</button>
+        <button class="tab-btn" data-tab="analytics" type="button">Benchmark analytics</button>
+      </nav>
 
-      <div class="status-pill" id="healthPill">
-        <span class="dot"></span>
-        <span>Connecting...</span>
+      <div class="status-meta" id="healthPill">
+        <span class="status-dot"></span>
+        <span>Connecting</span>
       </div>
     </div>
   </header>
@@ -485,62 +952,73 @@
   <main>
     <!-- ==================== TAB 1: LIVE PLAYGROUND ==================== -->
     <section id="tab-playground" class="tab-panel active">
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">1. Quick-Pick Hero Tasks (or Custom Prompt)</h2>
-          <span class="muted">Real APIs (PyPI · npm · Open-Meteo · HN · Messy CSV) · Zero mocks</span>
-        </div>
+      <div class="workbench">
+        <!-- Left: Task & configuration -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Task and configuration</h2>
+            <span class="card-meta">PyPI · npm · Open-Meteo · HN · CSV</span>
+          </div>
 
-        <div class="hero-grid" id="heroGrid"></div>
+          <div class="hero-grid" id="heroGrid"></div>
 
-        <div class="form-grid">
-          <div>
-            <label for="taskSelect">Benchmark Task / Conversation</label>
-            <select id="taskSelect">
-              <option value="">— Custom Prompt —</option>
-            </select>
-            <div id="turnPickerWrap" style="display:none;">
-              <div class="turn-pills" id="turnPills"></div>
+          <div class="form-grid">
+            <div>
+              <label for="taskSelect">Benchmark task</label>
+              <select id="taskSelect">
+                <option value="">Custom prompt</option>
+              </select>
+              <div id="turnPickerWrap" style="display:none;">
+                <div class="turn-pills" id="turnPills"></div>
+              </div>
+            </div>
+
+            <div>
+              <label for="modelSelect">Groq open-weight model</label>
+              <select id="modelSelect"></select>
+            </div>
+
+            <div>
+              <label for="modeSelect">Optimization profile</label>
+              <select id="modeSelect"></select>
+            </div>
+
+            <div>
+              <label for="convIdInput">Conversation ID</label>
+              <div class="conv-row">
+                <input id="convIdInput" type="text" placeholder="Optional thread ID" />
+                <button class="btn btn-ghost" type="button" id="newConvBtn">New</button>
+              </div>
             </div>
           </div>
 
           <div>
-            <label for="modelSelect">Groq Open-Weight Model</label>
-            <select id="modelSelect"></select>
+            <label for="promptInput">Prompt</label>
+            <textarea id="promptInput" placeholder="Select a task or write a prompt"></textarea>
           </div>
 
-          <div>
-            <label for="modeSelect">Agent &amp; Optimization Profile</label>
-            <select id="modeSelect"></select>
-          </div>
-
-          <div>
-            <label for="convIdInput">Conversation ID (Sentry Conversations)</label>
-            <div class="conv-row">
-              <input id="convIdInput" type="text" placeholder="Optional (auto-set for D01–D04)" />
-              <button class="btn btn-ghost" type="button" id="newConvBtn">New</button>
-            </div>
+          <div class="actions-row">
+            <button class="btn btn-primary" id="runBtn" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3" /></svg>
+              <span>Run agent</span>
+              <span class="kbd">Ctrl ↵</span>
+            </button>
+            <button class="btn btn-secondary" id="compareBtn" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="12" y1="3" x2="12" y2="21" /></svg>
+              <span>Compare V1 vs V2</span>
+            </button>
+            <span class="status-text" id="runStatusText"></span>
           </div>
         </div>
 
-        <div>
-          <label for="promptInput">Prompt</label>
-          <textarea id="promptInput" placeholder="Select a benchmark task above or type any custom prompt..."></textarea>
-        </div>
-
-        <div class="actions-row">
-          <button class="btn btn-primary" id="runBtn" type="button">▶ Run Agent</button>
-          <button class="btn btn-compare" id="compareBtn" type="button">⚡ Compare V1 vs V2 Side-by-Side</button>
-          <span class="muted" id="runStatusText"></span>
-        </div>
+        <!-- Right: Live Trace & Routing Inspector -->
+        <div class="inspector-stack" id="liveResultsGrid"></div>
       </div>
 
-      <div class="results-grid" id="liveResultsGrid"></div>
-
-      <div class="card" id="historyCard" style="display:none;">
+      <div class="card" id="historyCard" style="display:none; margin-top:20px;">
         <div class="card-header">
-          <h2 class="card-title">Recent Live Runs</h2>
-          <button class="btn btn-ghost" type="button" id="clearHistoryBtn">Clear</button>
+          <h2 class="card-title">Recent runs</h2>
+          <button class="btn btn-ghost btn-sm" type="button" id="clearHistoryBtn">Clear</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -548,12 +1026,12 @@
               <tr>
                 <th>Task</th>
                 <th>Model</th>
-                <th>Mode / Routed</th>
-                <th>Eval</th>
+                <th>Profile</th>
+                <th>Status</th>
                 <th class="num">Latency</th>
                 <th class="num">Tokens</th>
                 <th class="num">Steps</th>
-                <th>Sentry Trace</th>
+                <th>Sentry trace</th>
               </tr>
             </thead>
             <tbody id="historyBody"></tbody>
@@ -564,15 +1042,38 @@
 
     <!-- ==================== TAB 2: BENCHMARK ANALYTICS ==================== -->
     <section id="tab-analytics" class="tab-panel">
-      <div class="card">
+      <div class="card-header" style="margin-bottom:16px;">
+        <div>
+          <h2 class="card-title" style="font-size:18px;">Benchmark results</h2>
+          <div class="card-meta">v1.0-baseline vs v2.0-optimized loaded directly from local checkpoints</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="refreshResultsBtn" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      <div class="kpi-grid" id="analyticsKpiGrid"></div>
+
+      <div class="chart-card" id="comparisonChartCard" style="display:none;">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Real Benchmark Results (`results/v1.0-baseline` vs `results/v2.0-optimized`)</h2>
-            <div class="muted">Loaded directly from CSV/JSONL checkpoints — 100% real runs, zero hardcoded data.</div>
+            <h3 class="card-title">Pass rate comparison by model and agent</h3>
+            <div class="card-meta">v1.0-baseline vs v2.0-optimized across live benchmark checkpoints</div>
           </div>
-          <button class="btn btn-ghost" id="refreshResultsBtn" type="button">↻ Refresh Results</button>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch chart-bar-v1"></span>v1.0-baseline</span>
+            <span class="legend-item"><span class="legend-swatch chart-bar-v2"></span>v2.0-optimized</span>
+          </div>
         </div>
-        <div class="kpi-grid" id="analyticsKpiGrid"></div>
+        <div class="chart-rows" id="comparisonChartRows"></div>
+        <div class="chart-axis">
+          <div></div>
+          <div class="chart-ticks">
+            <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+          </div>
+          <div></div>
+        </div>
       </div>
 
       <div id="analyticsReleasesContainer"></div>
@@ -580,11 +1081,13 @@
   </main>
 
   <script>
+    const ICON_EXTERNAL = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7" /><path d="M7 7h10v10" /></svg>`;
+
     const HERO_META = {
-      B01: { label: "5 PyPI Package Compare", hint: "V1 ToolCalling 413 bloat vs V2 1-step projection" },
-      B05: { label: "4 Cities Weather Avg", hint: "Hourly array bloat vs compact daily + summary" },
-      C02: { label: "Messy CSV Audit", hint: "N/A, commas, 'k' suffixes + CodeAgent sandbox" },
-      D02: { label: "3-Turn Conversation", hint: "Shared gen_ai.conversation.id in Sentry Conversations" },
+      B01: { label: "5 PyPI compare", hint: "V1 HTTP 413 payload bloat vs V2 97.3% projection" },
+      B05: { label: "4 cities weather", hint: "72-hour array bloat vs compact daily summary" },
+      C02: { label: "Messy CSV audit", hint: "N/A cells, commas, and k-suffixes in sandbox" },
+      D02: { label: "3-turn thread", hint: "Shared gen_ai.conversation.id across turns" },
     };
 
     const state = {
@@ -596,6 +1099,7 @@
       selectedTurn: 1,
       history: [],
       orgSlug: "quangdiep",
+      hasLiveResult: false,
     };
 
     function escapeHtml(str) {
@@ -606,8 +1110,93 @@
         .replace(/"/g, "&quot;");
     }
 
+    function fmtInt(n) {
+      return Math.round(Number(n || 0)).toLocaleString("en-US");
+    }
+
+    function fmtSec(n) {
+      return `${Number(n || 0).toFixed(1)}s`;
+    }
+
+    function fmtPct(n) {
+      return `${Number(n || 0).toFixed(1)}%`;
+    }
+
+    function fmtSteps(n) {
+      return Number(n || 0).toFixed(2);
+    }
+
     function shortId() {
       return Math.random().toString(16).slice(2, 10);
+    }
+
+    function inferPreviewRouting(modelId, mode, category) {
+      const profile = mode.startsWith("v2") ? "v2" : "v1";
+      const release = profile === "v2" ? "v2.0-optimized" : "v1.0-baseline";
+      let agentType = mode.endsWith("_code") ? "CodeAgent" : "ToolCallingAgent";
+      let routedBy = "fixed";
+      let reason = mode.endsWith("_code") ? "fixed_code" : "fixed_tool";
+
+      if (mode === "v2_adaptive") {
+        routedBy = "adaptive_v2";
+        if ((modelId || "").toLowerCase().includes("gpt-oss-20b")) {
+          agentType = "ToolCallingAgent";
+          reason = "small_model_code_incompatible";
+        } else if (category === "simple_lookup") {
+          agentType = "ToolCallingAgent";
+          reason = "category_simple_lookup";
+        } else {
+          agentType = "CodeAgent";
+          reason = category ? `category_${category}` : "prompt_aggregation_or_data_cleaning";
+        }
+      }
+      const maxTokens = (profile === "v2" && (modelId || "").toLowerCase().includes("qwen3.8")) ? "800 (OTPM guard)" : "provider default";
+      const toolMode = profile === "v2" ? "v2 projected (-87% API bytes)" : "v1 raw baseline";
+      return { profile, release, agentType, routedBy, reason, maxTokens, toolMode };
+    }
+
+    function renderPreflightInspector() {
+      if (state.hasLiveResult) return;
+      const modelId = document.getElementById("modelSelect").value || "openai/gpt-oss-120b";
+      const mode = document.getElementById("modeSelect").value || "v2_adaptive";
+      const single = state.tasks.find((t) => t.id === state.selectedTaskId);
+      const conv = state.conversations.find((c) => c.id === state.selectedTaskId);
+      const category = single ? single.category : (conv ? conv.category : null);
+      const taskLabel = state.selectedTaskId ? (conv ? `${state.selectedTaskId} · Turn ${state.selectedTurn}` : state.selectedTaskId) : "Custom prompt";
+      const info = inferPreviewRouting(modelId, mode, category);
+      const isCode = info.agentType === "CodeAgent";
+
+      document.getElementById("liveResultsGrid").innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Trace inspector</h2>
+            <span class="tag ${info.profile === "v2" ? "tag-accent" : ""}">${escapeHtml(info.release)}</span>
+          </div>
+
+          <div class="kv-list" style="margin-bottom:16px;">
+            <div class="kv-row"><span class="kv-key">Selected task</span><span class="kv-val">${escapeHtml(taskLabel)}</span></div>
+            <div class="kv-row"><span class="kv-key">Resolved agent</span><span class="kv-val">${escapeHtml(info.agentType)} (${escapeHtml(info.routedBy)})</span></div>
+            <div class="kv-row"><span class="kv-key">Routing rule</span><span class="kv-val">${escapeHtml(info.reason)}</span></div>
+            <div class="kv-row"><span class="kv-key">Tool payload mode</span><span class="kv-val">${escapeHtml(info.toolMode)}</span></div>
+            <div class="kv-row"><span class="kv-key">Output budget</span><span class="kv-val">${escapeHtml(info.maxTokens)}</span></div>
+          </div>
+
+          <label>Expected Sentry span tree</label>
+          <div class="span-tree">
+            <div class="span-node"><span class="span-op">gen_ai.invoke_agent</span> <span>demo_${escapeHtml(mode)}_${escapeHtml(state.selectedTaskId || "custom")}</span></div>
+            <div class="span-node span-indent-1"><span class="span-op">gen_ai.chat</span> <span>${escapeHtml(modelId)} · origin=auto.ai.smolagents</span></div>
+            ${isCode
+              ? `<div class="span-node span-indent-1"><span class="span-op">gen_ai.execute_tool</span> <span>python_interpreter</span></div>
+                 <div class="span-node span-indent-2"><span class="span-op">gen_ai.execute_tool</span> <span>nested API tools + final_answer</span></div>`
+              : `<div class="span-node span-indent-1"><span class="span-op">gen_ai.execute_tool</span> <span>JSON tool calls + final_answer</span></div>`
+            }
+          </div>
+
+          <div class="card-meta" style="margin-top:12px;">
+            Press Run agent or Ctrl ↵ to execute live against Groq and flush spans to Sentry
+          </div>
+        </div>
+      `;
     }
 
     // Tab switching
@@ -626,11 +1215,11 @@
         const res = await fetch("/api/health");
         const data = await res.json();
         const pill = document.getElementById("healthPill");
-        const sentryTxt = data.sentry_configured ? `Sentry (${data.sentry_org_slug})` : "Sentry DSN unset";
-        const groqTxt = data.groq_configured ? "Groq Ready" : "Groq Key unset";
-        pill.innerHTML = `<span class="dot"></span><span>${escapeHtml(sentryTxt)} · ${escapeHtml(groqTxt)}</span>`;
+        const sentryTxt = data.sentry_configured ? `sentry:${data.sentry_org_slug}` : "sentry:unset";
+        const groqTxt = data.groq_configured ? "groq:ready" : "groq:unset";
+        pill.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(sentryTxt)} · ${escapeHtml(groqTxt)}</span>`;
       } catch (e) {
-        document.getElementById("healthPill").textContent = "Server Offline";
+        document.getElementById("healthPill").innerHTML = `<span class="status-dot offline"></span><span>server:offline</span>`;
       }
     }
 
@@ -643,13 +1232,15 @@
       state.modes = data.modes || [];
       state.orgSlug = data.sentry_org_slug || "quangdiep";
 
-      // Hero buttons
       const heroGrid = document.getElementById("heroGrid");
       heroGrid.innerHTML = (data.hero_tasks || []).map((item) => {
         const meta = HERO_META[item.id] || { label: item.category, hint: "" };
         return `
           <button type="button" class="hero-btn" data-task-id="${escapeHtml(item.id)}">
-            <div class="hero-tag">${escapeHtml(item.id)} · ${escapeHtml(meta.label)}</div>
+            <div class="hero-top">
+              <span class="hero-code">${escapeHtml(item.id)}</span>
+              <span class="hero-name">${escapeHtml(meta.label)}</span>
+            </div>
             <div class="hero-desc">${escapeHtml(meta.hint)}</div>
           </button>
         `;
@@ -659,13 +1250,11 @@
         btn.addEventListener("click", () => selectTask(btn.dataset.taskId, 1));
       });
 
-      // Task dropdown
       const taskSelect = document.getElementById("taskSelect");
-      const singleOpts = state.tasks.map((t) => `<option value="${escapeHtml(t.id)}">[${escapeHtml(t.id)}] ${escapeHtml(t.category)}</option>`).join("");
-      const convOpts = state.conversations.map((c) => `<option value="${escapeHtml(c.id)}">[${escapeHtml(c.id)}] 3-Turn Conversation</option>`).join("");
-      taskSelect.innerHTML = `<option value="">— Custom Prompt —</option><optgroup label="Single-Turn Tasks">${singleOpts}</optgroup><optgroup label="Multi-Turn Conversations">${convOpts}</optgroup>`;
+      const singleOpts = state.tasks.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.id)} — ${escapeHtml(t.category)}</option>`).join("");
+      const convOpts = state.conversations.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.id)} — 3-turn conversation</option>`).join("");
+      taskSelect.innerHTML = `<option value="">Custom prompt</option><optgroup label="Single-turn tasks">${singleOpts}</optgroup><optgroup label="Multi-turn conversations">${convOpts}</optgroup>`;
 
-      // Models & modes
       document.getElementById("modelSelect").innerHTML = state.models
         .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
         .join("");
@@ -673,7 +1262,6 @@
         .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
         .join("");
 
-      // Pre-select Hero B01 for instant 1-click demo readiness
       selectTask("B01", 1);
     }
 
@@ -715,9 +1303,12 @@
       } else {
         turnWrap.style.display = "none";
       }
+      renderPreflightInspector();
     }
 
     document.getElementById("taskSelect").addEventListener("change", (e) => selectTask(e.target.value, 1));
+    document.getElementById("modelSelect").addEventListener("change", renderPreflightInspector);
+    document.getElementById("modeSelect").addEventListener("change", renderPreflightInspector);
     document.getElementById("newConvBtn").addEventListener("click", () => {
       const prefix = state.selectedTaskId || "thread";
       document.getElementById("convIdInput").value = `demo-${prefix}-${shortId()}`;
@@ -725,56 +1316,55 @@
 
     function renderResultCard(res, titleOverride = null) {
       const isV2 = res.optimization_profile === "v2";
-      const relBadge = isV2
-        ? `<span class="badge badge-v2">${escapeHtml(res.release)}</span>`
-        : `<span class="badge badge-v1">${escapeHtml(res.release)}</span>`;
+      const relTag = `<span class="tag ${isV2 ? "tag-accent" : ""}">${escapeHtml(res.release)}</span>`;
+      const routeTag = res.routed_by === "adaptive_v2"
+        ? `<span class="tag tag-accent">Adaptive → ${escapeHtml(res.routed_agent_type)}</span>`
+        : `<span class="tag">${escapeHtml(res.routed_agent_type)}</span>`;
 
-      const routeBadge = res.routed_by === "adaptive_v2"
-        ? `<span class="badge badge-v2">Adaptive → ${escapeHtml(res.routed_agent_type)} (${escapeHtml(res.routing_reason)})</span>`
-        : `<span class="badge badge-v1">${escapeHtml(res.routed_agent_type)}</span>`;
-
-      let evalBadge = "";
+      let evalTag = "";
       if (res.status !== "ok") {
-        evalBadge = `<span class="badge badge-fail">RUN ERROR</span>`;
+        evalTag = `<span class="tag tag-fail">Run error</span>`;
       } else if (res.eval_passed === true) {
-        evalBadge = `<span class="badge badge-pass">EVAL PASS</span>`;
+        evalTag = `<span class="tag tag-pass">Pass</span>`;
       } else if (res.eval_passed === false) {
-        evalBadge = `<span class="badge badge-fail">EVAL FAIL · ${escapeHtml(res.eval_reason || "")}</span>`;
+        evalTag = `<span class="tag tag-fail">Fail · ${escapeHtml(res.eval_reason || "")}</span>`;
       }
 
       const traceBanner = res.trace_id
         ? `
           <div class="trace-banner">
             <div>
-              <div class="metric-label">Sentry Trace ID${res.conversation_id ? ` · Conv: ${escapeHtml(res.conversation_id)}` : ""}</div>
+              <div class="metric-label">Sentry trace ID${res.conversation_id ? ` · ${escapeHtml(res.conversation_id)}` : ""}</div>
               <div class="trace-id">${escapeHtml(res.trace_id)}</div>
             </div>
-            <a class="sentry-link" href="${escapeHtml(res.sentry_trace_url)}" target="_blank" rel="noopener">Open in Sentry ↗</a>
+            <a class="trace-link" href="${escapeHtml(res.sentry_trace_url)}" target="_blank" rel="noopener">
+              <span>Open in Sentry</span>${ICON_EXTERNAL}
+            </a>
           </div>
         `
-        : `<div class="trace-banner"><span class="muted">No Trace ID captured (check SENTRY_DSN)</span></div>`;
+        : `<div class="trace-banner"><span class="card-meta">No trace ID captured</span></div>`;
 
       const errHtml = (res.errors && res.errors.length)
         ? `<div class="error-box">${escapeHtml(res.errors.join("\n"))}</div>`
         : "";
 
       return `
-        <div class="card" style="margin-bottom:0;">
+        <div class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">${escapeHtml(titleOverride || res.mode.toUpperCase())} · <span style="color:var(--accent-light)">${escapeHtml(res.model)}</span></h3>
+              <h3 class="card-title">${escapeHtml(titleOverride || res.mode)}</h3>
+              <div class="card-meta" style="font-family:var(--mono);">${escapeHtml(res.model)}</div>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">${relBadge}${routeBadge}${evalBadge}</div>
+            <div class="tag-row">${relTag}${routeTag}${evalTag}</div>
           </div>
           ${traceBanner}
           <div class="metrics-strip">
-            <div class="metric-box"><div class="metric-label">Latency</div><div class="metric-val">${res.latency_s}s</div></div>
-            <div class="metric-box"><div class="metric-label">Total Tokens</div><div class="metric-val">${res.total_tokens}</div><div class="metric-sub">${res.input_tokens} in / ${res.output_tokens} out</div></div>
+            <div class="metric-box"><div class="metric-label">Latency</div><div class="metric-val">${fmtSec(res.latency_s)}</div></div>
+            <div class="metric-box"><div class="metric-label">Tokens</div><div class="metric-val">${fmtInt(res.total_tokens)}</div><div class="metric-sub">${fmtInt(res.input_tokens)} in / ${fmtInt(res.output_tokens)} out</div></div>
             <div class="metric-box"><div class="metric-label">Steps</div><div class="metric-val">${res.steps}</div></div>
-            <div class="metric-box"><div class="metric-label">Tool Calls</div><div class="metric-val">${res.tool_calls}</div></div>
-            <div class="metric-box"><div class="metric-label">Tool / Interp Err</div><div class="metric-val">${res.tool_errors} / ${res.interpreter_errors}</div></div>
+            <div class="metric-box"><div class="metric-label">Tools</div><div class="metric-val">${res.tool_calls}</div><div class="metric-sub">${res.tool_errors} err / ${res.interpreter_errors} py</div></div>
           </div>
-          <label>Agent Answer</label>
+          <label>Agent answer</label>
           <div class="answer-box">${escapeHtml(res.answer || "(empty)")}</div>
           ${errHtml}
         </div>
@@ -788,14 +1378,14 @@
       card.style.display = "block";
       document.getElementById("historyBody").innerHTML = state.history.map((h) => `
         <tr>
-          <td><strong>${escapeHtml(h.taskLabel)}</strong></td>
-          <td style="font-family:var(--mono);font-size:12px;">${escapeHtml(h.model)}</td>
+          <td>${escapeHtml(h.taskLabel)}</td>
+          <td class="mono">${escapeHtml(h.model)}</td>
           <td>${escapeHtml(h.mode)} → ${escapeHtml(h.routed_agent_type)}</td>
-          <td>${h.status !== "ok" ? '<span class="badge badge-fail">ERR</span>' : (h.eval_passed === true ? '<span class="badge badge-pass">PASS</span>' : (h.eval_passed === false ? '<span class="badge badge-fail">FAIL</span>' : '<span class="badge badge-v1">OK</span>'))}</td>
-          <td class="num">${h.latency_s}s</td>
-          <td class="num">${h.total_tokens}</td>
+          <td>${h.status !== "ok" ? '<span class="tag tag-fail">Error</span>' : (h.eval_passed === true ? '<span class="tag tag-pass">Pass</span>' : (h.eval_passed === false ? '<span class="tag tag-fail">Fail</span>' : '<span class="tag">Ok</span>'))}</td>
+          <td class="num">${fmtSec(h.latency_s)}</td>
+          <td class="num">${fmtInt(h.total_tokens)}</td>
           <td class="num">${h.steps}</td>
-          <td>${h.sentry_trace_url ? `<a href="${escapeHtml(h.sentry_trace_url)}" target="_blank" style="color:var(--accent-light);font-family:var(--mono);font-size:12px;">${escapeHtml(h.trace_id.slice(0, 12))}… ↗</a>` : "-"}</td>
+          <td>${h.sentry_trace_url ? `<a class="table-link" href="${escapeHtml(h.sentry_trace_url)}" target="_blank" rel="noopener">${escapeHtml(h.trace_id.slice(0, 12))}…${ICON_EXTERNAL}</a>` : "—"}</td>
         </tr>
       `).join("");
     }
@@ -825,41 +1415,58 @@
     function setRunning(busy, msg = "") {
       document.getElementById("runBtn").disabled = busy;
       document.getElementById("compareBtn").disabled = busy;
-      document.getElementById("runStatusText").innerHTML = busy ? `<span class="spinner"></span> ${escapeHtml(msg)}` : escapeHtml(msg);
+      document.getElementById("runStatusText").innerHTML = busy ? `<span class="spinner"></span><span>${escapeHtml(msg)}</span>` : escapeHtml(msg);
     }
 
-    document.getElementById("runBtn").addEventListener("click", async () => {
-      setRunning(true, "Executing agent and flushing trace to Sentry...");
+    async function triggerSingleRun() {
+      setRunning(true, "Executing agent and flushing trace");
       try {
         const res = await executeRun();
-        const label = state.selectedTaskId ? `${state.selectedTaskId}${state.selectedTurn > 1 ? `#T${state.selectedTurn}` : ""}` : "Custom";
+        const label = state.selectedTaskId ? `${state.selectedTaskId}${state.selectedTurn > 1 ? ` · T${state.selectedTurn}` : ""}` : "Custom";
+        state.hasLiveResult = true;
         document.getElementById("liveResultsGrid").innerHTML = renderResultCard(res);
         pushHistory(res, label);
-        setRunning(false, `Done in ${res.latency_s}s · Trace flushed to Sentry.`);
+        setRunning(false, `Completed in ${fmtSec(res.latency_s)} · Flushed to Sentry`);
       } catch (err) {
-        document.getElementById("liveResultsGrid").innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
-        setRunning(false, "Run failed.");
+        state.hasLiveResult = true;
+        document.getElementById("liveResultsGrid").innerHTML = `<div class="card"><div class="error-box" style="margin-top:0;">${escapeHtml(err.message)}</div></div>`;
+        setRunning(false, "Run failed");
+      }
+    }
+
+    document.getElementById("runBtn").addEventListener("click", triggerSingleRun);
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        const playgroundActive = document.getElementById("tab-playground").classList.contains("active");
+        const runBtn = document.getElementById("runBtn");
+        if (playgroundActive && !runBtn.disabled) {
+          e.preventDefault();
+          triggerSingleRun();
+        }
       }
     });
 
     document.getElementById("compareBtn").addEventListener("click", async () => {
       const baseConv = document.getElementById("convIdInput").value.trim();
-      setRunning(true, "Running V1 Baseline (1/2) then V2 Optimized Adaptive (2/2)...");
+      setRunning(true, "Running v1.0-baseline (1 of 2)");
       try {
         const v1Res = await executeRun("v1_tool", baseConv ? `${baseConv}-v1` : "");
-        document.getElementById("liveResultsGrid").innerHTML = renderResultCard(v1Res, "V1 BASELINE (ToolCallingAgent)");
-        setRunning(true, "V1 complete! Now running V2 Optimized Adaptive (2/2)...");
+        state.hasLiveResult = true;
+        document.getElementById("liveResultsGrid").innerHTML = renderResultCard(v1Res, "v1.0-baseline · ToolCallingAgent");
+        setRunning(true, "Running v2.0-optimized Adaptive (2 of 2)");
         const v2Res = await executeRun("v2_adaptive", baseConv ? `${baseConv}-v2` : "");
         document.getElementById("liveResultsGrid").innerHTML =
-          renderResultCard(v1Res, "V1 BASELINE (ToolCallingAgent)") +
-          renderResultCard(v2Res, "V2 OPTIMIZED (Adaptive Router)");
+          renderResultCard(v1Res, "v1.0-baseline · ToolCallingAgent") +
+          renderResultCard(v2Res, "v2.0-optimized · AdaptiveAgent");
         const label = state.selectedTaskId || "Custom";
         pushHistory(v1Res, `${label} (V1)`);
         pushHistory(v2Res, `${label} (V2)`);
-        setRunning(false, "Side-by-side V1 vs V2 comparison complete.");
+        setRunning(false, "Comparison complete");
       } catch (err) {
-        document.getElementById("liveResultsGrid").innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
-        setRunning(false, "Comparison failed.");
+        state.hasLiveResult = true;
+        document.getElementById("liveResultsGrid").innerHTML = `<div class="card"><div class="error-box" style="margin-top:0;">${escapeHtml(err.message)}</div></div>`;
+        setRunning(false, "Comparison failed");
       }
     });
 
@@ -885,27 +1492,91 @@
         return {
           turns,
           passed,
-          passRate: turns ? ((passed / turns) * 100).toFixed(1) : "0.0",
+          passRate: turns ? (passed / turns) * 100 : 0,
           errRuns,
+          errRate: turns ? (errRuns / turns) * 100 : 0,
           avgTok: turns ? Math.round(totTok / turns) : 0,
         };
       }
 
       const s1 = aggregateRelease(v1);
       const s2 = aggregateRelease(v2);
+      const deltaPass = (s1 && s2) ? (s2.passRate - s1.passRate) : null;
+      const deltaErr = (s1 && s2) ? (s2.errRate - s1.errRate) : null;
 
       document.getElementById("analyticsKpiGrid").innerHTML = `
-        <div class="metric-box">
-          <div class="metric-label">v1.0-baseline Turns / Pass Rate</div>
-          <div class="metric-val">${s1 ? `${s1.passed}/${s1.turns} (${s1.passRate}%)` : "Not run"}</div>
-          <div class="metric-sub">${s1 ? `Avg ${s1.avgTok} tok/turn · ${s1.errRuns} error runs` : ""}</div>
+        <div class="stat-card">
+          <div class="stat-label">v1.0-baseline pass rate</div>
+          <div class="stat-figure">${s1 ? fmtPct(s1.passRate) : "—"}</div>
+          <div class="stat-delta">${s1 ? `${s1.passed}/${s1.turns} turns · ${fmtInt(s1.avgTok)} avg tok` : "No checkpoint"}</div>
         </div>
-        <div class="metric-box">
-          <div class="metric-label">v2.0-optimized Turns / Pass Rate</div>
-          <div class="metric-val" style="color:${s2 ? "var(--emerald)" : "var(--text-muted)"}">${s2 ? `${s2.passed}/${s2.turns} (${s2.passRate}%)` : "Pending Stage 3B"}</div>
-          <div class="metric-sub">${s2 ? `Avg ${s2.avgTok} tok/turn · ${s2.errRuns} error runs` : "Run benchmark with --tool-mode v2 to populate"}</div>
+        <div class="stat-card">
+          <div class="stat-label">v2.0-optimized pass rate</div>
+          <div class="stat-figure accent">${s2 ? fmtPct(s2.passRate) : "—"}</div>
+          <div class="stat-delta">${s2 ? `${s2.passed}/${s2.turns} turns · ${fmtInt(s2.avgTok)} avg tok` : "No checkpoint"}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Pass rate lift</div>
+          <div class="stat-figure positive">${deltaPass !== null ? `+${deltaPass.toFixed(1)}pp` : "—"}</div>
+          <div class="stat-delta">${(s1 && s2) ? `v2.0-optimized vs v1.0-baseline` : "Requires both releases"}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Crash rate (status != ok)</div>
+          <div class="stat-figure">${s2 ? fmtPct(s2.errRate) : "—"}</div>
+          <div class="stat-delta">${(s1 && s2) ? `${deltaErr.toFixed(1)}pp vs ${fmtPct(s1.errRate)} in V1` : "Requires both releases"}</div>
         </div>
       `;
+
+      // Render hero horizontal comparison chart
+      const chartCard = document.getElementById("comparisonChartCard");
+      const chartRowsEl = document.getElementById("comparisonChartRows");
+      if (v1?.available || v2?.available) {
+        const pairMap = new Map();
+        for (const r of (v1?.overall || [])) {
+          const k = `${r.model}|${r.agent_type}`;
+          pairMap.set(k, { model: r.model, agent: r.agent_type, v1: r, v2: null });
+        }
+        for (const r of (v2?.overall || [])) {
+          const k = `${r.model}|${r.agent_type}`;
+          const existing = pairMap.get(k) || { model: r.model, agent: r.agent_type, v1: null, v2: null };
+          existing.v2 = r;
+          pairMap.set(k, existing);
+        }
+        const rows = Array.from(pairMap.values()).sort((a, b) => {
+          const aHasBoth = Number(Boolean(a.v1 && a.v2));
+          const bHasBoth = Number(Boolean(b.v1 && b.v2));
+          if (aHasBoth !== bHasBoth) return bHasBoth - aHasBoth;
+          return `${a.model}${a.agent}`.localeCompare(`${b.model}${b.agent}`);
+        });
+
+        chartRowsEl.innerHTML = rows.map((item) => {
+          const p1 = item.v1 ? Number(item.v1.pass_rate_pct || 0) : null;
+          const p2 = item.v2 ? Number(item.v2.pass_rate_pct || 0) : null;
+          return `
+            <div class="chart-row">
+              <div>
+                <div class="chart-row-label">${escapeHtml(item.model)}</div>
+                <div class="chart-row-sub">${escapeHtml(item.agent)}</div>
+              </div>
+              <div class="chart-bars">
+                <div class="chart-bar-track" title="v1.0-baseline">
+                  <div class="chart-bar-fill chart-bar-v1" style="width:${p1 !== null ? p1 : 0}%"></div>
+                </div>
+                <div class="chart-bar-track" title="v2.0-optimized">
+                  <div class="chart-bar-fill chart-bar-v2" style="width:${p2 !== null ? p2 : 0}%"></div>
+                </div>
+              </div>
+              <div class="chart-row-nums">
+                <div>V1: ${p1 !== null ? fmtPct(p1) : "—"}</div>
+                <div style="color:${p2 !== null ? "var(--accent-ink)" : "var(--text-muted)"}">V2: ${p2 !== null ? fmtPct(p2) : "—"}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+        chartCard.style.display = "block";
+      } else {
+        chartCard.style.display = "none";
+      }
 
       const container = document.getElementById("analyticsReleasesContainer");
       const blocks = [];
@@ -913,42 +1584,41 @@
         const rel = releases[relName];
         if (!rel || !rel.available) continue;
         const isV2 = relName.startsWith("v2");
-        const maxAvgTok = Math.max(...rel.overall.map((r) => Number(r.avg_tokens || 0)), 1);
 
-        const overallRows = rel.overall.map((r) => {
-          const pr = Number(r.pass_rate_pct || 0);
-          const tokPct = Math.min(100, Math.round((Number(r.avg_tokens || 0) / maxAvgTok) * 100));
-          return `
-            <tr>
-              <td style="font-family:var(--mono);font-size:12px;">${escapeHtml(r.model)}</td>
-              <td><strong>${escapeHtml(r.agent_type)}</strong></td>
-              <td class="num">${r.turns}</td>
-              <td><span class="bar-track"><span class="bar-fill pass" style="width:${pr}%"></span></span><strong>${r.passed}/${r.turns} (${pr}%)</strong></td>
-              <td class="num">${r.error_runs}</td>
-              <td class="num">${r.p50_latency_s}s / ${r.p95_latency_s}s</td>
-              <td><span class="bar-track"><span class="bar-fill" style="width:${tokPct}%"></span></span>${r.avg_tokens}</td>
-              <td class="num">${r.avg_steps}</td>
-              <td class="num">${r.tool_errors} / ${r.interpreter_errors}</td>
-            </tr>
-          `;
-        }).join("");
+        const overallRows = rel.overall.map((r) => `
+          <tr>
+            <td class="mono">${escapeHtml(r.model)}</td>
+            <td>${escapeHtml(r.agent_type)}</td>
+            <td class="num">${r.turns}</td>
+            <td class="num">${r.passed}/${r.turns} (${fmtPct(r.pass_rate_pct)})</td>
+            <td class="num">${r.error_runs}</td>
+            <td class="num">${fmtSec(r.p50_latency_s)} / ${fmtSec(r.p95_latency_s)}</td>
+            <td class="num">${fmtInt(r.avg_tokens)}</td>
+            <td class="num">${fmtSteps(r.avg_steps)}</td>
+            <td class="num">${r.tool_errors} / ${r.interpreter_errors}</td>
+          </tr>
+        `).join("");
 
         const traceRows = (rel.top_traces || []).map((t) => `
           <tr>
-            <td style="font-family:var(--mono);font-size:12px;">${escapeHtml(t.model)}</td>
+            <td class="mono">${escapeHtml(t.model)}</td>
             <td>${escapeHtml(t.agent_type)}</td>
-            <td><strong>${escapeHtml(t.task_id)}${t.turn_index > 1 ? `#T${t.turn_index}` : ""}</strong></td>
-            <td>${t.passed ? '<span class="badge badge-pass">PASS</span>' : `<span class="badge badge-fail">${escapeHtml(t.status)}</span>`}</td>
-            <td class="num">${t.total_tokens}</td>
-            <td class="num">${t.latency_s}s</td>
-            <td>${t.sentry_trace_url ? `<a href="${escapeHtml(t.sentry_trace_url)}" target="_blank" style="color:var(--accent-light);font-family:var(--mono);font-size:12px;">${escapeHtml(t.trace_id.slice(0, 12))}… ↗</a>` : "-"}</td>
+            <td class="mono">${escapeHtml(t.task_id)}${t.turn_index > 1 ? ` · T${t.turn_index}` : ""}</td>
+            <td>${t.passed ? '<span class="tag tag-pass">Pass</span>' : `<span class="tag tag-fail">${escapeHtml(t.status === "ok" ? "Fail" : "Error")}</span>`}</td>
+            <td class="num">${fmtInt(t.total_tokens)}</td>
+            <td class="num">${fmtSec(t.latency_s)}</td>
+            <td>${t.sentry_trace_url ? `<a class="table-link" href="${escapeHtml(t.sentry_trace_url)}" target="_blank" rel="noopener">${escapeHtml(t.trace_id.slice(0, 12))}…${ICON_EXTERNAL}</a>` : "—"}</td>
           </tr>
         `).join("");
 
         blocks.push(`
           <div class="card">
             <div class="card-header">
-              <h3 class="card-title"><span class="badge ${isV2 ? "badge-v2" : "badge-v1"}">${escapeHtml(relName)}</span> Overall Performance (${rel.total_turns} turns)</h3>
+              <div class="tag-row">
+                <span class="tag ${isV2 ? "tag-accent" : ""}">${escapeHtml(relName)}</span>
+                <h3 class="card-title">Performance breakdown</h3>
+              </div>
+              <span class="card-meta" style="font-family:var(--mono);">${rel.total_turns} turns</span>
             </div>
             <div class="table-wrap">
               <table>
@@ -957,19 +1627,19 @@
                     <th>Model</th>
                     <th>Agent</th>
                     <th class="num">Turns</th>
-                    <th>Pass Rate</th>
-                    <th class="num">Err Runs</th>
+                    <th class="num">Pass rate</th>
+                    <th class="num">Errors</th>
                     <th class="num">P50 / P95</th>
-                    <th>Avg Tokens</th>
-                    <th class="num">Avg Steps</th>
-                    <th class="num">Tool / Interp Err</th>
+                    <th class="num">Avg tokens</th>
+                    <th class="num">Avg steps</th>
+                    <th class="num">Tool / py err</th>
                   </tr>
                 </thead>
                 <tbody>${overallRows}</tbody>
               </table>
             </div>
             ${traceRows ? `
-              <h4 style="margin:18px 0 10px;font-size:13px;color:var(--text-muted);">Top Diagnostic Sentry Traces (${escapeHtml(relName)})</h4>
+              <h4 class="sub-heading">Top diagnostic traces</h4>
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -980,7 +1650,7 @@
                       <th>Result</th>
                       <th class="num">Tokens</th>
                       <th class="num">Latency</th>
-                      <th>Sentry Trace</th>
+                      <th>Sentry trace</th>
                     </tr>
                   </thead>
                   <tbody>${traceRows}</tbody>
@@ -991,7 +1661,7 @@
         `);
       }
 
-      container.innerHTML = blocks.join("") || `<div class="card"><span class="muted">No benchmark CSV files found in results/ yet.</span></div>`;
+      container.innerHTML = blocks.join("") || `<div class="card"><span class="card-meta">No benchmark checkpoints found</span></div>`;
     }
 
     document.getElementById("refreshResultsBtn").addEventListener("click", loadAnalytics);
