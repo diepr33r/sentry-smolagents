@@ -16,8 +16,8 @@ from PIL import Image, ImageDraw, ImageFont
 WIDTH = 1920
 HEIGHT = 1080
 FPS = 24
-VOICE = "en-US-GuyNeural"
-VOICE_RATE = "+12%"
+VOICE = "en-US-AndrewMultilingualNeural"
+VOICE_RATE = "+15%"
 
 BG = (13, 10, 22)           # #0d0a16
 CARD = (25, 20, 42)         # #19142a
@@ -386,9 +386,19 @@ BEATS: list[Beat] = [
 ]
 
 
-async def synthesize_voice(text: str, out_mp3: Path) -> None:
-    comm = edge_tts.Communicate(text, voice=VOICE, rate=VOICE_RATE)
-    await comm.save(str(out_mp3))
+async def synthesize_voice(text: str, out_mp3: Path, retries: int = 3) -> None:
+    last_exc: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            comm = edge_tts.Communicate(text, voice=VOICE, rate=VOICE_RATE)
+            await comm.save(str(out_mp3))
+            return
+        except Exception as exc:
+            last_exc = exc
+            if attempt < retries:
+                await asyncio.sleep(2.0 * attempt)
+    if last_exc is not None:
+        raise last_exc
 
 
 def probe_duration(ffmpeg_exe: str, media_path: Path) -> float:
