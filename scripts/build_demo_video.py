@@ -11,7 +11,7 @@ from pathlib import Path
 
 import edge_tts
 import imageio_ffmpeg
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 WIDTH = 1920
 HEIGHT = 1080
@@ -165,6 +165,8 @@ def render_screenshot_slide(
     scale = min(stage_w / src.width, stage_h / src.height)
     nw, nh = int(round(src.width * scale)), int(round(src.height * scale))
     resized = src.resize((nw, nh), Image.Resampling.LANCZOS)
+    if scale > 1.05:
+        resized = resized.filter(ImageFilter.UnsharpMask(radius=0.9, percent=120, threshold=2))
     px = stage_x0 + (stage_w - nw) // 2
     py = stage_y0 + (stage_h - nh) // 2
     im.paste(resized, (px, py))
@@ -451,25 +453,25 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
             seg_dur = audio_dur + 0.55  # brief breathing pause between slides
             n_frames = max(24, int(round(seg_dur * FPS)))
 
-            # Gentle Ken Burns zoom (1.0 -> 1.035) rendered natively in ffmpeg at 1920x1080
+            # Pixel-locked native 1920x1080 (zero zoompan jitter, zero double-resampling blur)
             vf = (
-                f"scale=2040:1148,"
-                f"zoompan=z='min(1.035,1+0.00018*on)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-                f":d={n_frames}:s={WIDTH}x{HEIGHT}:fps={FPS},"
-                f"fade=t=in:st=0:d=0.35,fade=t=out:st={max(0.4, seg_dur - 0.35):.2f}:d=0.35"
+                f"fade=t=in:st=0:d=0.30,"
+                f"fade=t=out:st={max(0.35, seg_dur - 0.30):.2f}:d=0.30"
             )
             cmd = [
                 ffmpeg,
                 "-y",
                 "-loop", "1",
+                "-framerate", str(FPS),
                 "-i", str(slide_png),
                 "-i", str(audio_mp3),
                 "-vf", vf,
                 "-af", "apad=pad_dur=0.55",
                 "-t", f"{seg_dur:.3f}",
                 "-c:v", "libx264",
-                "-preset", "fast",
-                "-crf", "20",
+                "-preset", "medium",
+                "-tune", "stillimage",
+                "-crf", "15",
                 "-pix_fmt", "yuv420p",
                 "-c:a", "aac",
                 "-b:a", "192k",
