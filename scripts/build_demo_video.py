@@ -176,6 +176,45 @@ def render_screenshot_slide(
     return im
 
 
+def render_video_frame_bg(
+    header_title: str,
+    header_badge: str,
+    badge_color: tuple[int, int, int],
+    subtitle: str,
+    scene_tag: str,
+    progress: float,
+    *,
+    video_w: int = 1294,
+    video_h: int = 808,
+) -> tuple[Image.Image, int, int, int, int]:
+    """Render static 1920x1080 header + stage border + subtitle dock for a live video overlay beat."""
+    im = Image.new("RGB", (WIDTH, HEIGHT), BG)
+    draw = ImageDraw.Draw(im)
+
+    # Top bar (0..74)
+    draw.rectangle((0, 0, WIDTH, 74), fill=(18, 14, 30))
+    draw.line((0, 74, WIDTH, 74), fill=BORDER, width=2)
+    draw.rounded_rectangle((36, 16, 44, 58), radius=4, fill=PURPLE)
+    draw.text((60, 20), header_title, font=font(28, bold=True), fill=TEXT)
+
+    # Right pill badge
+    f_b = font(19, bold=True)
+    bbox = draw.textbbox((0, 0), header_badge, font=f_b)
+    bw = (bbox[2] - bbox[0]) + 30
+    bx0 = WIDTH - 36 - bw
+    draw.rounded_rectangle((bx0, 17, bx0 + bw, 57), radius=10, fill=badge_color)
+    draw.text((bx0 + 15, 25), header_badge, font=f_b, fill=TEXT)
+
+    stage_x0, stage_y0 = 30, 84
+    stage_w, stage_h = WIDTH - 60, 808
+    px = stage_x0 + (stage_w - video_w) // 2
+    py = stage_y0 + (stage_h - video_h) // 2
+    draw.rectangle((px - 2, py - 2, px + video_w + 2, py + video_h + 2), outline=BORDER, width=2)
+
+    draw_subtitle_dock(draw, subtitle, scene_tag, progress)
+    return im, px, py, video_w, video_h
+
+
 def render_verdict_end_slide(subtitle: str, progress: float) -> Image.Image:
     im = Image.new("RGB", (WIDTH, HEIGHT), BG)
     draw = ImageDraw.Draw(im)
@@ -242,8 +281,9 @@ class Beat:
     scene_tag: str
     narration: str
     subtitle: str
-    kind: str  # "title" | "screenshot" | "verdict"
+    kind: str  # "title" | "screenshot" | "video_clip" | "verdict"
     img_name: str = ""
+    clip_path: str = ""
     header_title: str = ""
     header_badge: str = ""
     badge_color: tuple[int, int, int] = PURPLE
@@ -388,22 +428,25 @@ BEATS: list[Beat] = [
     ),
     Beat(
         beat_id="09a_web_playground",
-        scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO — PLAYGROUND",
+        scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO — REAL EXECUTION",
         narration=(
-            "Our FastAPI Web Demo pairs a clean Live Playground with a real-time Trace Inspector and one-click Open-in-Sentry links,"
+            "Watch the FastAPI workbench run Task B01 live right now — AdaptiveRouter selects CodeAgent V2, "
+            "calls all five live PyPI endpoints, returns Pass in seconds, and surfaces a real one-click Sentry Trace ID "
+            "right beside our live Benchmark Analytics."
         ),
-        subtitle="FastAPI Web Demo · Tab 1: Live Playground with Adaptive Router preview, expected span tree, and Ctrl+Enter run.",
-        kind="screenshot",
-        img_name="raw/10_web_playground.png",
-        header_title="Interactive FastAPI Web Demo · Tab 1: Live Playground",
-        header_badge="LIVE PLAYGROUND · ZERO MOCKS",
-        badge_color=PURPLE,
+        subtitle="LIVE DEMO · Running Task B01 real-time -> AdaptiveRouter (CodeAgent V2) -> 5 live PyPI calls -> Pass + Sentry Trace ID.",
+        kind="video_clip",
+        clip_path="docs/live_clip.mp4",
+        header_title="Live FastAPI Web Demo · Real-Time Execution & Sentry Trace",
+        header_badge="LIVE RECORDING · ZERO MOCKS",
+        badge_color=EMERALD_BG,
     ),
     Beat(
         beat_id="09b_web_analytics",
         scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO — ANALYTICS",
         narration=(
-            "alongside a Benchmark Analytics tab reading live CSV checkpoints — visualizing the pass rate jump from 22.1 percent in V1 to 84.4 percent in V2."
+            "The Benchmark Analytics tab reads live CSV checkpoints directly — "
+            "visualizing the pass rate jump from 22.1 percent in V1 to 84.4 percent in V2."
         ),
         subtitle="FastAPI Web Demo · Tab 2: Live Benchmark Analytics reading real CSV/JSONL checkpoints (22.1% -> 84.4% overall).",
         kind="screenshot",
@@ -470,13 +513,15 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
             audio_mp3 = tmp_dir / f"{beat.beat_id}.mp3"
             seg_mp4 = tmp_dir / f"{beat.beat_id}.mp4"
 
-            if beat.kind == "title":
-                im = render_title_slide(beat.subtitle, progress)
-            elif beat.kind == "verdict":
-                im = render_verdict_end_slide(beat.subtitle, progress)
-            else:
-                im = render_screenshot_slide(
-                    screenshots_dir / beat.img_name,
+            asyncio.run(synthesize_voice(beat.narration, audio_mp3))
+            audio_dur = probe_duration(ffmpeg, audio_mp3)
+            seg_dur = audio_dur + 0.55  # brief breathing pause between slides
+
+            if beat.kind == "video_clip":
+                clip_file = Path(beat.clip_path)
+                if not clip_file.exists():
+                    raise FileNotFoundError(f"Missing live video clip for beat {beat.beat_id}: {clip_file}")
+                im, px, py, vw, vh = render_video_frame_bg(
                     beat.header_title,
                     beat.header_badge,
                     beat.badge_color,
@@ -484,39 +529,85 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
                     beat.scene_tag,
                     progress,
                 )
-            im.save(slide_png, format="PNG")
+                im.save(slide_png, format="PNG")
+                clip_dur = probe_duration(ffmpeg, clip_file)
+                pts_factor = seg_dur / max(0.5, clip_dur)
+                fade_out = max(0.35, seg_dur - 0.30)
+                fc = (
+                    f"[1:v]setpts=PTS*{pts_factor:.5f},fps={FPS},scale={vw}:{vh}:flags=lanczos[clip];"
+                    f"[0:v][clip]overlay={px}:{py}:shortest=1,"
+                    f"fade=t=in:st=0:d=0.30,fade=t=out:st={fade_out:.2f}:d=0.30[vout]"
+                )
+                cmd = [
+                    ffmpeg,
+                    "-y",
+                    "-loop", "1",
+                    "-framerate", str(FPS),
+                    "-i", str(slide_png),
+                    "-i", str(clip_file),
+                    "-i", str(audio_mp3),
+                    "-filter_complex", fc,
+                    "-map", "[vout]",
+                    "-map", "2:a",
+                    "-af", "apad=pad_dur=0.55",
+                    "-t", f"{seg_dur:.3f}",
+                    "-c:v", "libx264",
+                    "-profile:v", "high",
+                    "-level:v", "4.1",
+                    "-preset", "medium",
+                    "-crf", "15",
+                    "-pix_fmt", "yuv420p",
+                    "-c:a", "aac",
+                    "-b:a", "192k",
+                    "-ar", "44100",
+                    "-ac", "2",
+                    str(seg_mp4),
+                ]
+            else:
+                if beat.kind == "title":
+                    im = render_title_slide(beat.subtitle, progress)
+                elif beat.kind == "verdict":
+                    im = render_verdict_end_slide(beat.subtitle, progress)
+                else:
+                    im = render_screenshot_slide(
+                        screenshots_dir / beat.img_name,
+                        beat.header_title,
+                        beat.header_badge,
+                        beat.badge_color,
+                        beat.subtitle,
+                        beat.scene_tag,
+                        progress,
+                    )
+                im.save(slide_png, format="PNG")
 
-            asyncio.run(synthesize_voice(beat.narration, audio_mp3))
-            audio_dur = probe_duration(ffmpeg, audio_mp3)
-            seg_dur = audio_dur + 0.55  # brief breathing pause between slides
-            n_frames = max(24, int(round(seg_dur * FPS)))
-
-            # Pixel-locked native 1920x1080 (zero zoompan jitter, zero double-resampling blur)
-            vf = (
-                f"fade=t=in:st=0:d=0.30,"
-                f"fade=t=out:st={max(0.35, seg_dur - 0.30):.2f}:d=0.30"
-            )
-            cmd = [
-                ffmpeg,
-                "-y",
-                "-loop", "1",
-                "-framerate", str(FPS),
-                "-i", str(slide_png),
-                "-i", str(audio_mp3),
-                "-vf", vf,
-                "-af", "apad=pad_dur=0.55",
-                "-t", f"{seg_dur:.3f}",
-                "-c:v", "libx264",
-                "-preset", "medium",
-                "-tune", "stillimage",
-                "-crf", "15",
-                "-pix_fmt", "yuv420p",
-                "-c:a", "aac",
-                "-b:a", "192k",
-                "-ar", "44100",
-                "-ac", "2",
-                str(seg_mp4),
-            ]
+                # Pixel-locked native 1920x1080 (zero zoompan jitter, zero double-resampling blur)
+                vf = (
+                    f"fade=t=in:st=0:d=0.30,"
+                    f"fade=t=out:st={max(0.35, seg_dur - 0.30):.2f}:d=0.30"
+                )
+                cmd = [
+                    ffmpeg,
+                    "-y",
+                    "-loop", "1",
+                    "-framerate", str(FPS),
+                    "-i", str(slide_png),
+                    "-i", str(audio_mp3),
+                    "-vf", vf,
+                    "-af", "apad=pad_dur=0.55",
+                    "-t", f"{seg_dur:.3f}",
+                    "-c:v", "libx264",
+                    "-profile:v", "high",
+                    "-level:v", "4.1",
+                    "-preset", "medium",
+                    "-tune", "stillimage",
+                    "-crf", "15",
+                    "-pix_fmt", "yuv420p",
+                    "-c:a", "aac",
+                    "-b:a", "192k",
+                    "-ar", "44100",
+                    "-ac", "2",
+                    str(seg_mp4),
+                ]
             subprocess.run(cmd, check=True, capture_output=True)
             segment_paths.append(seg_mp4)
             print(f"[BEAT {idx + 1}/{total_beats}] {beat.beat_id} -> {seg_dur:.2f}s")

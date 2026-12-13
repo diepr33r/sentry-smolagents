@@ -18,7 +18,7 @@ Using those real production traces across **3 open-weight models on Groq** (`ope
 
 ### Demo Video & Visual Highlights
 
-- **2m50s Walkthrough Video (YouTube):** https://youtu.be/LtTyzhTiyVk
+- **3m20s Walkthrough Video (YouTube):** https://youtu.be/LtTyzhTiyVk
 - **Public Repository:** https://github.com/diepr33r/sentry-smolagents
 
 
