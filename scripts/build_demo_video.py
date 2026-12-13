@@ -65,22 +65,22 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, fnt: ImageFont.ImageFont, ma
 
 
 def draw_subtitle_dock(draw: ImageDraw.ImageDraw, subtitle: str, scene_tag: str, progress: float) -> None:
-    """Dedicated non-overlapping bottom dock for crisp English subtitles + progress bar."""
-    dock_y0 = 936
+    """Dedicated bottom dock positioned safely above YouTube / HTML5 video player controls."""
+    dock_y0 = 900
     draw.rectangle((0, dock_y0, WIDTH, HEIGHT), fill=SUB_BG)
     draw.line((0, dock_y0, WIDTH, dock_y0), fill=BORDER, width=2)
     # Subtle progress bar along top of subtitle dock
     draw.rectangle((0, dock_y0, int(WIDTH * max(0.02, min(1.0, progress))), dock_y0 + 4), fill=PURPLE)
 
-    f_tag = font(18, bold=True)
-    f_sub = font(26, bold=False)
+    f_tag = font(17, bold=True)
+    f_sub = font(24, bold=False)
 
-    draw.text((48, dock_y0 + 18), scene_tag, font=f_tag, fill=PURPLE_LT)
-    lines = wrap_text(draw, subtitle, f_sub, WIDTH - 120)[:2]
-    y = dock_y0 + 50
+    draw.text((48, dock_y0 + 12), scene_tag, font=f_tag, fill=PURPLE_LT)
+    lines = wrap_text(draw, subtitle, f_sub, WIDTH - 96)[:2]
+    y = dock_y0 + 40
     for ln in lines:
         draw.text((48, y), ln, font=f_sub, fill=TEXT)
-        y += 38
+        y += 32
 
 
 def render_title_slide(subtitle: str, progress: float) -> Image.Image:
@@ -144,23 +144,23 @@ def render_screenshot_slide(
     im = Image.new("RGB", (WIDTH, HEIGHT), BG)
     draw = ImageDraw.Draw(im)
 
-    # Top bar (0..92)
-    draw.rectangle((0, 0, WIDTH, 90), fill=(18, 14, 30))
-    draw.line((0, 90, WIDTH, 90), fill=BORDER, width=2)
-    draw.rounded_rectangle((42, 22, 50, 68), radius=4, fill=PURPLE)
-    draw.text((66, 26), header_title, font=font(30, bold=True), fill=TEXT)
+    # Top bar (0..74)
+    draw.rectangle((0, 0, WIDTH, 74), fill=(18, 14, 30))
+    draw.line((0, 74, WIDTH, 74), fill=BORDER, width=2)
+    draw.rounded_rectangle((36, 16, 44, 58), radius=4, fill=PURPLE)
+    draw.text((60, 20), header_title, font=font(28, bold=True), fill=TEXT)
 
     # Right pill badge
-    f_b = font(20, bold=True)
+    f_b = font(19, bold=True)
     bbox = draw.textbbox((0, 0), header_badge, font=f_b)
-    bw = (bbox[2] - bbox[0]) + 32
-    bx0 = WIDTH - 42 - bw
-    draw.rounded_rectangle((bx0, 24, bx0 + bw, 66), radius=12, fill=badge_color)
-    draw.text((bx0 + 16, 32), header_badge, font=f_b, fill=TEXT)
+    bw = (bbox[2] - bbox[0]) + 30
+    bx0 = WIDTH - 36 - bw
+    draw.rounded_rectangle((bx0, 17, bx0 + bw, 57), radius=10, fill=badge_color)
+    draw.text((bx0 + 15, 25), header_badge, font=f_b, fill=TEXT)
 
-    # Main image stage (y: 108..920, max_w: 1848, max_h: 806)
-    stage_x0, stage_y0 = 36, 106
-    stage_w, stage_h = WIDTH - 72, 814
+    # Main single-screen image stage (y: 84..892, max_w: 1860, max_h: 808)
+    stage_x0, stage_y0 = 30, 84
+    stage_w, stage_h = WIDTH - 60, 808
     src = Image.open(img_path).convert("RGB")
     scale = min(stage_w / src.width, stage_h / src.height)
     nw, nh = int(round(src.width * scale)), int(round(src.height * scale))
@@ -304,18 +304,31 @@ BEATS: list[Beat] = [
         badge_color=EMERALD_BG,
     ),
     Beat(
-        beat_id="05_v1_failures",
-        scene_tag="SCENE 3 / 5 · WHAT WENT WRONG IN V1 BASELINE",
+        beat_id="05a_v1_c02_spiral",
+        scene_tag="SCENE 3 / 5 · WHAT WENT WRONG — RETRY SPIRAL",
         narration=(
-            "Yet 65 percent of v1.0-baseline runs crashed. Sentry pinpointed five root causes: "
-            "30,000-token retry spirals like C02 on the left, raw PyPI JSON causing HTTP 413 crashes on the right, "
-            "Qwen's 1,000 output-token cap, and tool_choice mismatches."
+            "Yet 65 percent of v1.0-baseline runs crashed. Sentry pinpointed five root causes — "
+            "starting with 30,000-token retry spirals like C02 here, burning six steps over 97 seconds on parse errors."
         ),
-        subtitle="V1 failures exposed in Sentry: C02 burned 30,232 tokens in 6 steps; B01 crashed HTTP 413 from 7.6 KB raw PyPI JSON.",
+        subtitle="V1 Root Cause #1: Task C02 burned 30,232 tokens across 6 steps (97.8s) fighting AgentParsingError retries.",
         kind="screenshot",
-        img_name="05_trace_v1_failures_side_by_side.png",
-        header_title="v1.0-baseline Root Causes · Retry Spirals & HTTP 413 Payload Bloat",
-        header_badge="64.9% V1 CRASH RATE",
+        img_name="raw/05a_trace_c02_v1.png",
+        header_title="v1.0-baseline Failure · Task C02 Retry Spiral (30,232 Tokens)",
+        header_badge="6 STEPS · 30.2K TOK · FAIL",
+        badge_color=ROSE_BG,
+    ),
+    Beat(
+        beat_id="05b_v1_b01_413",
+        scene_tag="SCENE 3 / 5 · WHAT WENT WRONG — HTTP 413 PAYLOAD BLOAT",
+        narration=(
+            "Meanwhile, ToolCallingAgent on B01 stuffed 7.6 kilobytes of raw PyPI JSON per package into chat history — "
+            "exploding past 16,000 tokens and crashing with HTTP 413 Request Too Large."
+        ),
+        subtitle="V1 Root Cause #2: Raw 7.6 KB PyPI payloads blew past Groq's 8K TPM ceiling -> HTTP 413 crash at 16,071 tokens.",
+        kind="screenshot",
+        img_name="raw/05b_trace_b01_20b_v1.png",
+        header_title="v1.0-baseline Failure · Task B01 HTTP 413 Payload Bloat",
+        header_badge="16,071 TOK · HTTP 413 FAIL",
         badge_color=ROSE_BG,
     ),
     Beat(
@@ -323,9 +336,9 @@ BEATS: list[Beat] = [
         scene_tag="SCENE 3 / 5 · SENTRY ISSUES & SPANS METRIC MONITOR",
         narration=(
             "Sandbox errors linked directly to Issue SENTRY-SMOLAGENTS-3, "
-            "and I added a Sentry Spans Metric Monitor alerting whenever chat tokens exceed 6,000 Medium or 10,000 High Priority."
+            "and I added a Sentry Spans Metric Monitor that fired and auto-resolved incident SENTRY-SMOLAGENTS-N via email alert."
         ),
-        subtitle="Sentry Spans Metric Monitor ('Smolagents AI Token & Retry Guard'): Medium > 6,000 · High > 10,000 · Resolve <= 6,000.",
+        subtitle="Sentry Spans Metric Monitor ('Smolagents AI Token & Retry Guard'): Medium > 6,000 · High > 10,000 · Auto-resolved in 29m.",
         kind="screenshot",
         img_name="09_sentry_alert_monitor.png",
         header_title="Production Guardrail · Sentry Spans Metric Monitor (11258536)",
@@ -333,16 +346,29 @@ BEATS: list[Beat] = [
         badge_color=ROSE_BG,
     ),
     Beat(
-        beat_id="07_before_after_a03",
-        scene_tag="SCENE 4 / 5 · V2 OPTIMIZED BEFORE VS AFTER",
+        beat_id="07a_a03_before",
+        scene_tag="SCENE 4 / 5 · BEFORE (v1.0-baseline) — TASK A03",
         narration=(
-            "In v2.0-optimized, five targeted fixes — including 97.3 percent PyPI payload projection, an 800-token Qwen cap, and tool_choice auto fallback — transformed performance. "
-            "Task A03 dropped from 20,476 tokens and 2 minutes failing, to one step, 2,994 tokens, and 12.7 seconds passing."
+            "Look at Task A03 before our V2 fixes: seven repetitive steps, 26 spans, 20,476 tokens, and over two minutes — ending in Max Steps failure."
         ),
-        subtitle="Task A03 Before vs After: 7 steps / 20,476 tok / 126.7s FAIL  ->  1 step / 2,994 tok (-85.4%) / 12.7s (-90.0%) PASS.",
+        subtitle="BEFORE (v1.0-baseline · Trace 8b598cba): 7 steps, 26 spans, 20,476 tokens, 126.7s -> MAX STEPS FAIL.",
         kind="screenshot",
-        img_name="07_trace_a03_v1_vs_v2.png",
-        header_title="Before vs After · Task A03 (v1.0-baseline vs v2.0-optimized)",
+        img_name="raw/07a_trace_a03_v1.png",
+        header_title="BEFORE (v1.0-baseline) · Task A03 Retry Spiral (FAIL)",
+        header_badge="7 STEPS · 20.5K TOK · 126.7s",
+        badge_color=ROSE_BG,
+    ),
+    Beat(
+        beat_id="07b_a03_after",
+        scene_tag="SCENE 4 / 5 · AFTER (v2.0-optimized) — TASK A03",
+        narration=(
+            "Now look at the exact same task in v2.0-optimized — with 97.3 percent PyPI payload projection, an 800-token Qwen budget, and tool_choice auto guard: "
+            "one step, 2,994 tokens, and 12.7 seconds passing — cutting tokens by 85 percent and latency by 90 percent."
+        ),
+        subtitle="AFTER (v2.0-optimized · Trace 46e81967): 1 step, 10 spans, 2,994 tokens (-85.4%), 12.7s (-90.0%) -> PASS.",
+        kind="screenshot",
+        img_name="raw/07b_trace_a03_v2.png",
+        header_title="AFTER (v2.0-optimized) · Task A03 Single-Step Pass",
         header_badge="-85.4% TOK · -90.0% TIME",
         badge_color=EMERALD_BG,
     ),
@@ -361,17 +387,29 @@ BEATS: list[Beat] = [
         badge_color=PURPLE,
     ),
     Beat(
-        beat_id="09_web_demo",
-        scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO & ANALYTICS",
+        beat_id="09a_web_playground",
+        scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO — PLAYGROUND",
         narration=(
-            "Our FastAPI Web Demo pairs a Live Playground with direct Open-in-Sentry links "
-            "and a Benchmark Analytics tab reading live CSV checkpoints — jumping from 22.1 percent in V1 to 84.4 percent in V2."
+            "Our FastAPI Web Demo pairs a clean Live Playground with a real-time Trace Inspector and one-click Open-in-Sentry links,"
         ),
-        subtitle="FastAPI Web Demo UI: Live Playground with Open-in-Sentry links + real CSV/JSONL Analytics (22.1% -> 84.4% overall).",
+        subtitle="FastAPI Web Demo · Tab 1: Live Playground with Adaptive Router preview, expected span tree, and Ctrl+Enter run.",
         kind="screenshot",
-        img_name="10_web_demo_ui.png",
-        header_title="Interactive FastAPI Web Demo UI · Playground & Real Analytics",
-        header_badge="22.1% -> 84.4% PASS",
+        img_name="raw/10_web_playground.png",
+        header_title="Interactive FastAPI Web Demo · Tab 1: Live Playground",
+        header_badge="LIVE PLAYGROUND · ZERO MOCKS",
+        badge_color=PURPLE,
+    ),
+    Beat(
+        beat_id="09b_web_analytics",
+        scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO — ANALYTICS",
+        narration=(
+            "alongside a Benchmark Analytics tab reading live CSV checkpoints — visualizing the pass rate jump from 22.1 percent in V1 to 84.4 percent in V2."
+        ),
+        subtitle="FastAPI Web Demo · Tab 2: Live Benchmark Analytics reading real CSV/JSONL checkpoints (22.1% -> 84.4% overall).",
+        kind="screenshot",
+        img_name="raw/10b_web_analytics.png",
+        header_title="Interactive FastAPI Web Demo · Tab 2: Benchmark Analytics",
+        header_badge="22.1% -> 84.4% PASS (+62.3pp)",
         badge_color=EMERALD_BG,
     ),
     Beat(
