@@ -199,7 +199,7 @@ Run reproducible benchmarks with pacing, 429 retry/backoff, TPD fail-fast, and J
 │   └── probe_groq_limits.py       # Live Groq RPM/TPM header inspector
 ├── data/oss_packages_audit.csv    # Real messy dataset (N/A, commas, 'k' suffixes, blanks)
 ├── results/                       # Real JSONL checkpoints, summaries & V1 vs V2 reports
-├── docs/                          # Screenshot checklist & 2m30s demo video script
+├── docs/screenshots/              # Real Sentry & Web Demo screenshots
 ├── tests/                         # 22 passing pytest tests
 ├── SUBMISSION_DEVTO.md            # DEV.to challenge submission post
 └── LICENSE                        # MIT License
