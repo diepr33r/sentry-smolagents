@@ -50,8 +50,8 @@ with smolagents_trace_context(conversation_id="demo-session-01"):
     agent.run("Compare release counts of sentry-sdk and httpx.")
 ```
 
-- **GitHub Repository:** `[INSERT_PUBLIC_GITHUB_REPO_URL]`
-- **2m50s Demo Video:** `[INSERT_DEMO_VIDEO_URL]`
+- **GitHub Repository:** `https://github.com/diepr33r/sentry-smolagents`
+- **2m50s Demo Video:** `https://youtu.be/LtTyzhTiyVk`
 
 ---
 
@@ -190,10 +190,11 @@ Two concrete token drains jumped straight off Sentry's trace timelines:
 
 ![Live FastAPI Web Demo UI showing Playground and Benchmark Analytics tabs](docs/screenshots/10_web_demo_ui.png)
 
-<!-- After uploading docs/demo_video.mp4 to YouTube, replace [INSERT_DEMO_VIDEO_URL] below or use: {% youtube YOUR_VIDEO_ID %} -->
 
-- **GitHub Repository (MIT):** `[INSERT_PUBLIC_GITHUB_REPO_URL]`
-- **Demo Video (2m50s):** `[INSERT_DEMO_VIDEO_URL]`
+{% youtube LtTyzhTiyVk %}
+
+- **GitHub Repository (MIT):** `https://github.com/diepr33r/sentry-smolagents`
+- **Demo Video (2m50s):** `https://youtu.be/LtTyzhTiyVk`
 - **Run Locally:** `pip install -e .` → `.venv\Scripts\python.exe scripts\run_web_demo.py` → open `http://127.0.0.1:8000` (and run `pytest -v` for all 22 automated tests).
 
 ## Open-Source Credits & Attribution

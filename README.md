@@ -16,7 +16,11 @@ Using those real production traces across **3 open-weight models on Groq** (`ope
 
 ---
 
-### Visual Highlights (Real Sentry Traces & Demo UI)
+### Demo Video & Visual Highlights
+
+- **2m50s Walkthrough Video (YouTube):** https://youtu.be/LtTyzhTiyVk
+- **Public Repository:** https://github.com/diepr33r/sentry-smolagents
+
 
 ![3-level nested CodeAgent waterfall on Task B01](docs/screenshots/04_trace_b01_codeagent_waterfall.png)
 ![Before vs After Task A03 V1 vs V2](docs/screenshots/07_trace_a03_v1_vs_v2.png)

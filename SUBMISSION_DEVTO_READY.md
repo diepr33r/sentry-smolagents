@@ -50,8 +50,8 @@ with smolagents_trace_context(conversation_id="demo-session-01"):
     agent.run("Compare release counts of sentry-sdk and httpx.")
 ```
 
-- **GitHub Repository:** `[INSERT_PUBLIC_GITHUB_REPO_URL]`
-- **2m50s Demo Video:** `[INSERT_DEMO_VIDEO_URL]`
+- **GitHub Repository:** `https://github.com/diepr33r/sentry-smolagents`
+- **2m50s Demo Video:** `https://youtu.be/LtTyzhTiyVk`
 
 ---
 
@@ -68,17 +68,17 @@ I ran **`v1.0-baseline`** across all three open-weight models (`77` clean, dedup
 | `openai/gpt-oss-20b` | `CodeAgent` | 4 | 0/4 (0.0%) | 4 | 4.10s / 8.40s | 0 / 0 / 0 | 0.0 | 1.00 | 0 / 0 |
 | `openai/gpt-oss-20b` | `ToolCallingAgent` | 4 | 0/4 (0.0%) | 4 | 42.51s / 101.96s | 25,850 / 766 / 26,616 | 6,654.0 | 2.75 | 0 / 0 |
 
-![Sentry AI Agents Overview showing total runs, latency, token usage, and estimated cost](docs/screenshots/01_sentry_ai_agents_overview.png)
+![Sentry AI Agents Overview showing total runs, latency, token usage, and estimated cost](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/01_sentry_ai_agents_overview.png)
 
 Across all 24h project runs captured in Sentry Dashboards (`01`–`03`), Sentry tracked **`317` LLM calls**, **`746,400` total tokens** (including **`150,272` cached input tokens** and **`23.1K` reasoning output tokens**), **`432` tool calls**, and **`$0.263` total estimated cost**. In **Model Details**, Sentry broke down not only raw prompt/completion volume and **Estimated Cost**, but also **Cached Input Tokens** and **Reasoning Output Tokens** — revealing why `openai/gpt-oss-120b` averaged `910.8` output tokens/turn (heavy reasoning overhead on retry loops) while `qwen/qwen3.8-27b` kept failing mid-generation on Groq's output-per-minute ceiling.
 
-![Sentry AI Agents Model Details comparing gpt-oss-120b, qwen3.8-27b, and gpt-oss-20b](docs/screenshots/02_sentry_models_details.png)
+![Sentry AI Agents Model Details comparing gpt-oss-120b, qwen3.8-27b, and gpt-oss-20b](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/02_sentry_models_details.png)
 
-![Sentry AI Agents Tool Details showing python_interpreter and API tool latency and error rates](docs/screenshots/03_sentry_tools_details.png)
+![Sentry AI Agents Tool Details showing python_interpreter and API tool latency and error rates](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/03_sentry_tools_details.png)
 
 Yet when `CodeAgent` didn't hit infrastructure walls, Sentry's nested trace waterfall showed its superpower vividly. On **`B01`** (comparing 5 PyPI packages for highest `release_count`), `openai/gpt-oss-120b` (`CodeAgent`, trace `fe91c62065484d65aa1d33607e5bee38`) finished in **1 step, 3,197 tokens, and 15.422s (PASS)** by looping over all 5 PyPI calls inside a single `python_interpreter` span. Meanwhile, `ToolCallingAgent` on the same task (`gpt-oss-20b`, trace `50e20f7c05bc435fa48f595c2901f032`) burned **16,071 tokens over 111.016s** stuffing raw JSON into chat history before dying with `HTTP 413`.
 
-![Nested 3-level CodeAgent trace waterfall on B01 showing python_interpreter and 5 PyPI child spans](docs/screenshots/04_trace_b01_codeagent_waterfall.png)
+![Nested 3-level CodeAgent trace waterfall on B01 showing python_interpreter and 5 PyPI child spans](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/04_trace_b01_codeagent_waterfall.png)
 
 ---
 
@@ -94,9 +94,9 @@ Without span-level tracing, a 22% baseline pass rate looks like "open-weight mod
 | 4 | **Hallucinated Tool Names & Malformed Args (`HTTP 400`)** — Qwen invented nonexistent tool names like `'get_weather.Forecast'`, `'final_content'`, and `'final Anda'`. | **6** | `8171fda3449b4a4f8717bc41f2533885` (`qwen3.8-27b ToolCallingAgent B05`) |
 | 5 | **Sandbox Friction & Parse Retry Spirals** — Unauthorized `import statistics`/`re`, unclosed `<code>` blocks, and verbose `print()` logs triggered multi-step retry spirals burning up to **30,232 tokens** in a single turn. | **13** step errors (`7` parse + `6` interpreter) + `1` max-steps | `6c39a3d3deec4b0b9a486bf8b7eb3260` (`C02`, 30.2K tok), `8b598cbad1d343bf93e33b76d7795229` (`A03`, 20.5K tok), Issue **`SENTRY-SMOLAGENTS-3`** |
 
-![Failing V1 traces showing a 30.2K token retry spiral and an HTTP 413 payload bloat crash](docs/screenshots/05_trace_v1_failures_side_by_side.png)
+![Failing V1 traces showing a 30.2K token retry spiral and an HTTP 413 payload bloat crash](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/05_trace_v1_failures_side_by_side.png)
 
-![Sentry Issue SENTRY-SMOLAGENTS-3 linking InterpreterError directly to the failing python_interpreter span](docs/screenshots/06_sentry_issue_interpreter_error.png)
+![Sentry Issue SENTRY-SMOLAGENTS-3 linking InterpreterError directly to the failing python_interpreter span](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/06_sentry_issue_interpreter_error.png)
 *`SENTRY-SMOLAGENTS-3` grouped 3 recurring `InterpreterError` events across releases (showing `mechanism: smolagents`, `handled: true`, and the `In App` frame at `sentry_smolagents/integration.py:1103` — proving handled sandbox errors are captured without breaking `smolagents`'s Step-2 self-recovery loop).*
 
 ---
@@ -144,13 +144,13 @@ Every fix in `v2.0-optimized` maps 1-to-1 to a root cause above — verified by 
 | **`B01`** (`qwen3.8-27b CodeAgent`) | `afecc4f2d4ae4fdabe8852792e03ea11` · ERROR (`OTPM 1000`), `0` tok | `cc941a2e9435412fad7d6d6ef4b176c5` · **PASS**, 2 steps, 8 tools, `6,773` tok | **0% → 100% completion** |
 | **`B01`** (`gpt-oss-20b` Rescue) | `50e20f7c05bc435fa48f595c2901f032` · ERROR (`HTTP 413`), `16,071` tok, `111.02s` | `ba616823a4e64668aa1a2bfb4ee6cef4` (`Adaptive`) · **PASS**, `15,523` tok, `75.40s` | **Crash → PASS (plain-text fallback)** |
 
-![Side-by-side comparison of Task A03 V1 retry spiral vs V2 single-step pass](docs/screenshots/07_trace_a03_v1_vs_v2.png)
+![Side-by-side comparison of Task A03 V1 retry spiral vs V2 single-step pass](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/07_trace_a03_v1_vs_v2.png)
 
 ### Production Guardrail: Sentry Spans Metric Monitor
 
 To catch token-burn regressions automatically before they blow through daily budgets, I configured a **Sentry Spans Metric Monitor** (`Smolagents AI Token & Retry Guard`) watching `sum(gen_ai.usage.total_tokens)` filtered to `span.op:gen_ai.chat`, with **Medium Priority `> 6,000`**, **High Priority `> 10,000`**, and **`Resolve <= 6,000`** thresholds wired to Email Alerts. On the 5-minute aggregate timeline, peak burst volume fell by roughly half between the V1 (`>110K` tok/5m) and V2 (`~55K` tok/5m) benchmark batches — and the monitor proved itself live by triggering incident **`SENTRY-SMOLAGENTS-N`** via Email Alert and automatically resolving it (`29min` duration) as soon as volume dropped back `<= 6,000`.
 
-![Sentry Spans Metric Monitor Smolagents AI Token & Retry Guard showing Medium Priority 6K and High Priority 10K thresholds](docs/screenshots/09_sentry_alert_monitor.png)
+![Sentry Spans Metric Monitor Smolagents AI Token & Retry Guard showing Medium Priority 6K and High Priority 10K thresholds](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/09_sentry_alert_monitor.png)
 
 ---
 
@@ -171,7 +171,7 @@ So does `CodeAgent` actually deliver "~30% fewer tokens" in real life? Based str
 ### 1. Multi-Turn Conversations (`gen_ai.conversation.id`)
 Every multi-turn benchmark thread binds a shared `gen_ai.conversation.id` via `smolagents_trace_context(...)` while setting `reset=False` across turns and tracking per-turn `smolagents.turn_steps` separately from `smolagents.memory_steps_total`. In Sentry's **Explore → Agents → Conversations** view, both our smoke-test thread (`smoke-conv-5129d1c8e0b8`) and our 3-turn npm comparison benchmark **`D02`** (`v1.0-baseline-D02-code-52036799`, **3/3 PASS** on `qwen/qwen3.8-27b` across traces `cb93df9fc7a84e75be15349e2705b983`, `d17386a816b547a385309725d472f7f6`, and `50abcff3706346e58f1721133fe9ba09`) appear grouped as a unified conversation timeline with per-turn prompts, answers, and token growth.
 
-![Sentry Conversations view grouping 3 turns of D02 under v1.0-baseline-D02-code-52036799](docs/screenshots/08_sentry_conversations_d02.png)
+![Sentry Conversations view grouping 3 turns of D02 under v1.0-baseline-D02-code-52036799](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/08_sentry_conversations_d02.png)
 
 ### 2. Broken Tool Calls Caught & Fixed
 Sentry captured all three distinct failure surfaces of agent tool calling:
@@ -188,12 +188,13 @@ Two concrete token drains jumped straight off Sentry's trace timelines:
 
 ## Demo
 
-![Live FastAPI Web Demo UI showing Playground and Benchmark Analytics tabs](docs/screenshots/10_web_demo_ui.png)
+![Live FastAPI Web Demo UI showing Playground and Benchmark Analytics tabs](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/10_web_demo_ui.png)
 
-<!-- After uploading docs/demo_video.mp4 to YouTube, replace [INSERT_DEMO_VIDEO_URL] below or use: {% youtube YOUR_VIDEO_ID %} -->
 
-- **GitHub Repository (MIT):** `[INSERT_PUBLIC_GITHUB_REPO_URL]`
-- **Demo Video (2m50s):** `[INSERT_DEMO_VIDEO_URL]`
+{% youtube LtTyzhTiyVk %}
+
+- **GitHub Repository (MIT):** `https://github.com/diepr33r/sentry-smolagents`
+- **Demo Video (2m50s):** `https://youtu.be/LtTyzhTiyVk`
 - **Run Locally:** `pip install -e .` → `.venv\Scripts\python.exe scripts\run_web_demo.py` → open `http://127.0.0.1:8000` (and run `pytest -v` for all 22 automated tests).
 
 ## Open-Source Credits & Attribution
