@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python virtualenvs & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Temp outputs & merged backup shards
+results/*.tmp
+results/v0.2-dryrun/
+results/v1.0-baseline-20b/
+results/v1.0-baseline-qwen/
+
+# Large local video & raw intermediate screenshots
+docs/demo_video.mp4
+docs/screenshots/raw/

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentry-smolagents"
+version = "0.1.0"
+description = "Sentry AI Agent Tracing integration for HuggingFace smolagents"
+requires-python = ">=3.10"
+dependencies = [
+    "sentry-sdk",
+    "smolagents",
+    "openai",
+    "python-dotenv",
+    "httpx",
+    "fastapi",
+    "uvicorn",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

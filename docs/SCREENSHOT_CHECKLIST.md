@@ -1,0 +1,22 @@
+# Screenshot Checklist (10 Evidence Captures for DEV.to Submission)
+
+Save all 10 PNGs into `docs/screenshots/` using the exact filenames below (they already match the image links in `SUBMISSION_DEVTO.md`). Use **1440×900** (or 1920×1080 at 110% browser zoom) in **Sentry Dark Mode** for crisp readability on DEV.to.
+
+| # | Filename | Direct URL | Filters / Time Range | What to Annotate (Red Box / Arrow) |
+|---|---|---|---|---|
+| 01 | `01_sentry_ai_agents_overview.png` | `https://quangdiep.sentry.io/dashboard/11059599/` *(hoặc `https://quangdiep.sentry.io/explore/agents/`)* | Environment: `benchmark` · Period: `24h` (or `7d`) | Khoanh đỏ 4 thẻ KPI trên cùng (**Total Runs, Total Tokens, Estimated Cost, P50/P95 Duration**) và bảng danh sách Agent (`bench_code_*`, `bench_tool_*`). |
+| 02 | `02_sentry_models_details.png` | `https://quangdiep.sentry.io/dashboard/11059594/` | Environment: `benchmark` · Period: `24h` | Khoanh đỏ 3 dòng model (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`), đặc biệt cột **Estimated Cost**, **Cached Input Tokens**, và **Reasoning Output Tokens**. |
+| 03 | `03_sentry_tools_details.png` | `https://quangdiep.sentry.io/dashboard/11059595/` | Environment: `benchmark` · Period: `24h` | Khoanh đỏ `python_interpreter`, `get_pypi_package_info`, `get_weather_forecast` cùng cột **Tool Calls** và **Error Count**. |
+| 04 | `04_trace_b01_codeagent_waterfall.png` | `https://quangdiep.sentry.io/explore/traces/trace/fe91c62065484d65aa1d33607e5bee38/` | Mở rộng (expand) toàn bộ cây span | Kẻ mũi tên chỉ rõ **cây 3 tầng**: `gen_ai.invoke_agent` → `gen_ai.execute_tool python_interpreter` → **5 span con `get_pypi_package_info`** chạy lồng nhau trong đúng 1 bước (`3,197 tok · 15.4s`). |
+| 05 | `05_trace_v1_failures_side_by_side.png` | `https://quangdiep.sentry.io/explore/traces/trace/6c39a3d3deec4b0b9a486bf8b7eb3260/` *(hoặc ghép cạnh `https://quangdiep.sentry.io/explore/traces/trace/50e20f7c05bc435fa48f595c2901f032/`)* | Mở rộng waterfall + mở panel phải hiển thị `gen_ai.usage.*` / lỗi | Khoanh đỏ chuỗi **6 bước lặp đốt `30,232` tokens** trên `C02` (và/hoặc lỗi đỏ `HTTP 413 Request too large` ở `50e20f7c` sau khi gọi raw PyPI). |
+| 06 | `06_sentry_issue_interpreter_error.png` | `https://quangdiep.sentry.io/issues/?query=SENTRY-SMOLAGENTS-3` | Mở chi tiết Issue `SENTRY-SMOLAGENTS-3` | Khoanh đỏ tiêu đề **`InterpreterError`**, stacktrace/breadcrumb và nút **View Trace / Linked Span** dẫn thẳng vào span `execute_tool python_interpreter`. |
+| 07 | `07_trace_a03_v1_vs_v2.png` | Ghép 2 ảnh cạnh nhau:<br>• **Before (V1):** `https://quangdiep.sentry.io/explore/traces/trace/8b598cbad1d343bf93e33b76d7795229/`<br>• **After (V2):** `https://quangdiep.sentry.io/explore/traces/trace/46e819679b5a4a8e87ec9283166d768d/` | Mở rộng cả 2 waterfall ngang nhau | Đặt nhãn lớn **"V1 Baseline: 7 steps · 20,476 tok · 126.7s · FAIL"** bên trái và **"V2 Optimized: 1 step · 2,994 tok (-85.4%) · 12.7s (-90.0%) · PASS"** bên phải. |
+| 08 | `08_sentry_conversations_d02.png` | `https://quangdiep.sentry.io/explore/agents/?table=conversations` → mở `v1.0-baseline-D02-code-52036799` | Environment: `benchmark` · Period: `24h` | Khoanh đỏ `gen_ai.conversation.id = v1.0-baseline-D02-code-52036799` và **cả 3 lượt (Turn 1 → Turn 2 → Turn 3)** gom chung thành 1 mạch hội thoại hoàn chỉnh. |
+| 09 | `09_sentry_alert_monitor.png` | `https://quangdiep.sentry.io/monitors/11258536/` | Period: `24h` | Khoanh đỏ tên Monitor **`Smolagents AI Token & Retry Guard`**, query `sum(gen_ai.usage.total_tokens)` trên `span.op:gen_ai.chat`, và **2 đường ngưỡng Medium Priority `6,000` / High Priority `10,000` (Resolve `<= 6,000`)** cắt ngang đỉnh spike của V1. |
+| 10 | `10_web_demo_ui.png` | `http://127.0.0.1:8000` *(chạy `.venv\Scripts\python.exe scripts\run_web_demo.py`)* | Chụp 1 tấm ở tab **Benchmark Analytics** (hiển thị cả bảng V1 & V2 thật) hoặc tab **Live Playground** có nút **Open in Sentry ↗** | Khoanh đỏ badge **`v2.0-optimized` vs `v1.0-baseline`** và nút tím **`Open in Sentry ↗`** bấm thẳng từ Trace ID sang Sentry. |
+
+---
+
+### Quick Tip Before Uploading to DEV.to
+1. Upload each PNG directly in the DEV.to markdown editor (drag-and-drop) so DEV.to hosts them on its CDN, replacing `docs/screenshots/XX_...png` in your DEV.to draft (while keeping the local relative paths working inside GitHub `docs/screenshots/`).
+2. Double-check that no browser bookmark bar or `.env` window is visible in any screenshot.
