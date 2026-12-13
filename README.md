@@ -132,20 +132,20 @@ All numbers below come directly from [results/v1.0-baseline/summary.md](results/
 | `openai/gpt-oss-20b` | `ToolCallingAgent` | 4 | 0/4 (0.0%) | **2/4 (50.0%, +50.0pp)** | 4 → **2** | 42.513s → **41.011s (-3.5%)** | 6,654.0* → 8,024.5 |
 | **Combined Matched** | **All** | **28** | **8/28 (28.6%)** | **23/28 (82.1%, +53.5pp)** | **16 → 2** | 13.048s* → 30.523s | 6,354.9* → 7,188.8 |
 
-*\*In V1, 9/10 `qwen3.8-27b` turns and 4/4 `gpt-oss-20b` turns crashed immediately on Step 1 (`HTTP 429 OTPM 1000` / `HTTP 413 TPM`), making their V1 latency/token averages artificially low. Additionally, `openai/gpt-oss-20b` with V2 `AdaptiveAgent` achieved **4/4 (100.0%)** — rescuing small-model execution from 0% to 100%.*
+*\*In V1, 9/10 `qwen3.8-27b` turns crashed on Step 1 (`HTTP 429 OTPM 1000`), while 4/4 `gpt-oss-20b ToolCallingAgent` turns failed mid-run (`HTTP 413 TPM` / `tool_choice`), making V1 averages artificially skewed. Additionally, `openai/gpt-oss-20b` with V2 `AdaptiveAgent` achieved **4/4 (100.0%)** — rescuing small-model execution from 0% to 100%.*
 
 > **Groq Free Tier Quota Transparency:** Because Groq Free Tier enforces a rolling 24-hour `200,000 TPD` limit per model, `v1.0-baseline` collected 77 clean turns and `v2.0-optimized` collected 32 clean turns (with fail-fast TPD handling preventing false error records). Remaining turns can be resumed seamlessly via `--resume` once the rolling 24h window clears.
 
-### Root-Cause Elimination (5 Trace-Driven Fixes)
+### Root-Cause Elimination (5 Trace-Driven Fixes · Per-Turn Rate)
 
-| Root Cause Observed in Sentry | Fix in `v2.0-optimized` | V1 (77 turns) | V2 (32 turns) | Reduction |
+| Root Cause Observed in Sentry | Fix in `v2.0-optimized` | V1 (77 turns) | V2 (32 turns) | Per-Turn Rate Delta |
 |---|---|---:|---:|---:|
-| `HTTP 429 (OTPM 1000)` | Fix #2: `V2ModelAdapter` (`max_tokens=800` for Qwen 3.8) | 13 | **0** | **-100.0%** |
-| `HTTP 413 (ITPM + TPM bloat)` | Fix #1: Tool Output Projection (**-87.0%** across 5 external APIs; PyPI **-97.3%**) | 17 | **0** | **-100.0%** |
-| `HTTP 400 (Tool choice none/required)` | Fix #3: `tool_choice="auto"` + plain-text `final_answer` fallback + CodeAgent prompt guard | 14 | **0** | **-100.0%** |
-| `Max steps reached` | Fixes #1 + #3 + #4 | 1 | **0** | **-100.0%** |
-| `HTTP 400 (Tool schema / JSON args)` | Fix #3: Strict schema instructions + Fix #5 Adaptive routing | 6 | **2** | **-66.7%** |
-| Step-level `InterpreterError` + `AgentParsingError` | Fix #4: Expanded authorized imports + `max_print_outputs_length=2000` | 13 | **4** | **-69.2%** |
+| `HTTP 429 (OTPM 1000)` | Fix #2: `V2ModelAdapter` (`max_tokens=800` for Qwen 3.8) | 13/77 (16.9%) | **0/32 (0.0%)** | **-100%** |
+| `HTTP 413 (ITPM + TPM bloat)` | Fix #1: Tool Output Projection (**-87.0%** across 5 external APIs; PyPI **-97.3%**) | 17/77 (22.1%) | **0/32 (0.0%)** | **-100%** |
+| `HTTP 400 (Tool choice none/required)` | Fix #3: `tool_choice="auto"` + plain-text `final_answer` fallback + CodeAgent prompt guard | 14/77 (18.2%) | **0/32 (0.0%)** | **-100%** |
+| `Max steps reached` | Fixes #1 + #3 + #4 | 1/77 (1.3%) | **0/32 (0.0%)** | **-100%** |
+| `HTTP 400 (Tool schema / JSON args)` | Fix #3: Strict schema instructions + Fix #5 Adaptive routing | 6/77 (7.8%) | **2/32 (6.2%)** *(0/24 on `120b`/`qwen`)* | -20.5% |
+| Step-level `InterpreterError` + `AgentParsingError` | Fix #4: Expanded authorized imports + `max_print_outputs_length=2000` | 13/77 (16.9%) | **4/32 (12.5%)** *(2/32 = **6.2%** excl. 2 transient SSL timeouts)* | **-63.0%** *(code/parse)* |
 
 ---
 

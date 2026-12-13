@@ -70,7 +70,7 @@ I ran **`v1.0-baseline`** across all three open-weight models (`77` clean, dedup
 
 ![Sentry AI Agents Overview showing total runs, latency, token usage, and estimated cost](docs/screenshots/01_sentry_ai_agents_overview.png)
 
-In **Model Details**, Sentry broke down not only raw prompt/completion volume and **Estimated Cost**, but also **Cached Input Tokens** and **Reasoning Output Tokens** — revealing why `openai/gpt-oss-120b` averaged `910.8` output tokens/turn (heavy reasoning overhead on retry loops) while `qwen/qwen3.8-27b` kept failing mid-generation on Groq's output-per-minute ceiling.
+Across all 24h project runs captured in Sentry Dashboards (`01`–`03`), Sentry tracked **`317` LLM calls**, **`746,400` total tokens** (including **`150,272` cached input tokens** and **`23.1K` reasoning output tokens**), **`432` tool calls**, and **`$0.263` total estimated cost**. In **Model Details**, Sentry broke down not only raw prompt/completion volume and **Estimated Cost**, but also **Cached Input Tokens** and **Reasoning Output Tokens** — revealing why `openai/gpt-oss-120b` averaged `910.8` output tokens/turn (heavy reasoning overhead on retry loops) while `qwen/qwen3.8-27b` kept failing mid-generation on Groq's output-per-minute ceiling.
 
 ![Sentry AI Agents Model Details comparing gpt-oss-120b, qwen3.8-27b, and gpt-oss-20b](docs/screenshots/02_sentry_models_details.png)
 
@@ -97,6 +97,7 @@ Without span-level tracing, a 22% baseline pass rate looks like "open-weight mod
 ![Failing V1 traces showing a 30.2K token retry spiral and an HTTP 413 payload bloat crash](docs/screenshots/05_trace_v1_failures_side_by_side.png)
 
 ![Sentry Issue SENTRY-SMOLAGENTS-3 linking InterpreterError directly to the failing python_interpreter span](docs/screenshots/06_sentry_issue_interpreter_error.png)
+*`SENTRY-SMOLAGENTS-3` grouped 3 recurring `InterpreterError` events across releases (showing `mechanism: smolagents`, `handled: true`, and the `In App` frame at `sentry_smolagents/integration.py:1103` — proving handled sandbox errors are captured without breaking `smolagents`'s Step-2 self-recovery loop).*
 
 ---
 
@@ -126,12 +127,13 @@ Every fix in `v2.0-optimized` maps 1-to-1 to a root cause above — verified by 
 
 *\*In V1, 9/10 Qwen turns died on Step 1 from `OTPM 1000` (zero execution), making V1's latency/token figures artificially tiny. On `openai/gpt-oss-20b`, V2 **`AdaptiveAgent`** jumped all the way to **4/4 (100.0%)** — rescuing small-model execution from `0%` to `100%`.*
 
-**Root-Cause Elimination (`V1 77 turns` → `V2 32 turns`):**
-- `HTTP 429 (OTPM 1000)`: `13 → 0` (**-100.0%**)
-- `HTTP 413 (ITPM + TPM bloat)`: `17 → 0` (**-100.0%**)
-- `HTTP 400 (Tool choice none/required)`: `14 → 0` (**-100.0%**)
-- `Max steps reached`: `1 → 0` (**-100.0%**)
-- `Step-level InterpreterError + AgentParsingError`: `13 → 4` (**-69.2%**, 2 of the remaining 4 were transient upstream SSL `ConnectTimeout` retries that self-recovered)
+**Root-Cause Elimination (Per-Turn Rate, `V1: 77 turns` → `V2: 32 turns`):**
+- `HTTP 429 (OTPM 1000)`: `13/77 (16.9%) → 0/32 (0.0%)` (**-100%**)
+- `HTTP 413 (ITPM + TPM bloat)`: `17/77 (22.1%) → 0/32 (0.0%)` (**-100%**)
+- `HTTP 400 (Tool choice none/required)`: `14/77 (18.2%) → 0/32 (0.0%)` (**-100%**)
+- `Max steps reached`: `1/77 (1.3%) → 0/32 (0.0%)` (**-100%**)
+- `HTTP 400 (Tool schema / JSON args)`: `6/77 (7.8%) → 2/32 (6.2%)` *(remaining 2 only on fixed `gpt-oss-20b ToolCallingAgent`; `0/24` on `120b`/`qwen`)*
+- `Step-level InterpreterError + AgentParsingError`: `13/77 (16.9%) → 4/32 (12.5%)` overall, and only **`2/32 (6.2%)`** excluding 2 transient upstream SSL `ConnectTimeout` retries that self-recovered (**-63.0%** code/parse error rate per turn)
 
 ### Hero Before / After Trace Comparison
 
@@ -146,7 +148,7 @@ Every fix in `v2.0-optimized` maps 1-to-1 to a root cause above — verified by 
 
 ### Production Guardrail: Sentry Spans Metric Monitor
 
-To catch token-burn regressions automatically before they blow through daily budgets, I configured a **Sentry Spans Metric Monitor** (`Smolagents AI Token & Retry Guard`) watching `sum(gen_ai.usage.total_tokens)` filtered to `span.op:gen_ai.chat`, with **Medium Priority `> 6,000`**, **High Priority `> 10,000`**, and **`Resolve <= 6,000`** thresholds wired to Email Alerts. On the monitor timeline, V1's retry-spiral spikes visibly pierce the `10K` High Priority threshold while clean V2 runs stay tucked safely below it.
+To catch token-burn regressions automatically before they blow through daily budgets, I configured a **Sentry Spans Metric Monitor** (`Smolagents AI Token & Retry Guard`) watching `sum(gen_ai.usage.total_tokens)` filtered to `span.op:gen_ai.chat`, with **Medium Priority `> 6,000`**, **High Priority `> 10,000`**, and **`Resolve <= 6,000`** thresholds wired to Email Alerts. On the 5-minute aggregate timeline, peak burst volume fell by roughly half between the V1 (`>110K` tok/5m) and V2 (`~55K` tok/5m) benchmark batches — and the monitor proved itself live by triggering incident **`SENTRY-SMOLAGENTS-N`** via Email Alert and automatically resolving it (`29min` duration) as soon as volume dropped back `<= 6,000`.
 
 ![Sentry Spans Metric Monitor Smolagents AI Token & Retry Guard showing Medium Priority 6K and High Priority 10K thresholds](docs/screenshots/09_sentry_alert_monitor.png)
 
@@ -173,7 +175,7 @@ Every multi-turn benchmark thread binds a shared `gen_ai.conversation.id` via `s
 
 ### 2. Broken Tool Calls Caught & Fixed
 Sentry captured all three distinct failure surfaces of agent tool calling:
-- **Sandbox execution crashes:** Linked directly to Sentry Issue **`SENTRY-SMOLAGENTS-3`** (`InterpreterError` inside `execute_tool python_interpreter`, e.g., unauthorized imports and `KeyError`), cut by **-69.2%** via Fix #4.
+- **Sandbox execution crashes:** Linked directly to Sentry Issue **`SENTRY-SMOLAGENTS-3`** (`InterpreterError` inside `execute_tool python_interpreter`, e.g., unauthorized imports and `KeyError`), cut code/parse error rate by **-63.0%** per turn (excluding transient network SSL timeouts) via Fix #4.
 - **Hallucinated tool names:** Trace `8171fda3449b4a4f8717bc41f2533885` caught Qwen attempting to invoke `'get_weather.Forecast'` instead of `'get_weather_forecast'`.
 - **Provider tool-choice mismatch:** 14 `HTTP 400 Tool choice is none/required` crashes eliminated **-100%** via Fix #3's `tool_choice="auto"` + plain-text `final_answer` fallback.
 
