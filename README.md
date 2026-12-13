@@ -210,5 +210,6 @@ This project builds on and gratefully credits:
 - [Hugging Face `smolagents`](https://github.com/huggingface/smolagents) (Apache-2.0) — `CodeAgent`, `ToolCallingAgent`, `LocalPythonExecutor`, and `OpenAIServerModel`.
 - [OpenAI Python SDK](https://github.com/openai/openai-python) (Apache-2.0), [FastAPI](https://github.com/fastapi/fastapi) (MIT), [Uvicorn](https://github.com/encode/uvicorn) (BSD-3-Clause), [HTTPX](https://github.com/encode/httpx) (BSD-3-Clause), [pytest](https://github.com/pytest-dev/pytest) (MIT).
 - Public APIs & Inference: [Groq Cloud](https://groq.com) (open-weight inference), [PyPI JSON API](https://warehouse.pypa.io/api-reference/json.html), [npm Registry & Downloads API](https://github.com/npm/registry), [Open-Meteo Weather API](https://open-meteo.com/), and [Hacker News Firebase API](https://github.com/HackerNews/API).
+- UI Polish Methodology: [`unslop`](https://github.com/heydamir/unslop) by Damir Sokolovsky (`@heydamir`, CC BY 4.0) used to refine the FastAPI Web Demo workbench UI.
 
 Licensed under the [MIT License](LICENSE).

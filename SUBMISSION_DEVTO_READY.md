@@ -51,7 +51,7 @@ with smolagents_trace_context(conversation_id="demo-session-01"):
 ```
 
 - **GitHub Repository:** `[INSERT_PUBLIC_GITHUB_REPO_URL]`
-- **2m30s Demo Video:** `[INSERT_DEMO_VIDEO_URL]`
+- **2m50s Demo Video:** `[INSERT_DEMO_VIDEO_URL]`
 
 ---
 
@@ -193,7 +193,7 @@ Two concrete token drains jumped straight off Sentry's trace timelines:
 <!-- After uploading docs/demo_video.mp4 to YouTube, replace [INSERT_DEMO_VIDEO_URL] below or use: {% youtube YOUR_VIDEO_ID %} -->
 
 - **GitHub Repository (MIT):** `[INSERT_PUBLIC_GITHUB_REPO_URL]`
-- **Demo Video (2m30s):** `[INSERT_DEMO_VIDEO_URL]`
+- **Demo Video (2m50s):** `[INSERT_DEMO_VIDEO_URL]`
 - **Run Locally:** `pip install -e .` → `.venv\Scripts\python.exe scripts\run_web_demo.py` → open `http://127.0.0.1:8000` (and run `pytest -v` for all 22 automated tests).
 
 ## Open-Source Credits & Attribution
@@ -202,3 +202,4 @@ All tracing integration code (`src/sentry_smolagents/`), benchmark tooling, dete
 - [Sentry Python SDK (`sentry-sdk`)](https://github.com/getsentry/sentry-python) (MIT) · [Hugging Face `smolagents`](https://github.com/huggingface/smolagents) (Apache-2.0) · [OpenAI Python SDK](https://github.com/openai/openai-python) (Apache-2.0)
 - [FastAPI](https://github.com/fastapi/fastapi) (MIT) · [Uvicorn](https://github.com/encode/uvicorn) (BSD-3-Clause) · [HTTPX](https://github.com/encode/httpx) (BSD-3-Clause) · [pytest](https://github.com/pytest-dev/pytest) (MIT)
 - Inference & Live Data APIs: [Groq Cloud](https://groq.com), [PyPI JSON API](https://warehouse.pypa.io/api-reference/json.html), [npm Registry & Downloads API](https://github.com/npm/registry), [Open-Meteo](https://open-meteo.com/), and [Hacker News Firebase API](https://github.com/HackerNews/API).
+- UI Polish Methodology: [`unslop`](https://github.com/heydamir/unslop) by Damir Sokolovsky (`@heydamir`, CC BY 4.0) used to refine the FastAPI Web Demo workbench styling.
