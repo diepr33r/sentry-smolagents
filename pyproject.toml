@@ -15,6 +15,7 @@ dependencies = [
     "httpx",
     "fastapi",
     "uvicorn",
+    "pytest",
 ]
 
 [tool.setuptools.packages.find]
