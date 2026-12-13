@@ -51,7 +51,7 @@ with smolagents_trace_context(conversation_id="demo-session-01"):
 ```
 
 - **GitHub Repository:** `https://github.com/diepr33r/sentry-smolagents`
-- **3m20s Demo Video:** `https://youtu.be/LtTyzhTiyVk`
+- **3m20s Demo Video:** `https://www.youtube.com/watch?v=kYRzI7dv-xM`
 
 ---
 
@@ -191,10 +191,12 @@ Two concrete token drains jumped straight off Sentry's trace timelines:
 ![Live FastAPI Web Demo UI showing Playground and Benchmark Analytics tabs](https://raw.githubusercontent.com/diepr33r/sentry-smolagents/main/docs/screenshots/10_web_demo_ui.png)
 
 
-{% youtube LtTyzhTiyVk %}
+{% embed https://www.youtube.com/watch?v=kYRzI7dv-xM %}
+
+{% embed https://github.com/diepr33r/sentry-smolagents %}
 
 - **GitHub Repository (MIT):** `https://github.com/diepr33r/sentry-smolagents`
-- **Demo Video (3m20s):** `https://youtu.be/LtTyzhTiyVk`
+- **Demo Video (3m20s):** `https://www.youtube.com/watch?v=kYRzI7dv-xM`
 - **Run Locally:** `pip install -e .` → `.venv\Scripts\python.exe scripts\run_web_demo.py` → open `http://127.0.0.1:8000` (and run `pytest -v` for all 22 automated tests).
 
 ## Open-Source Credits & Attribution
