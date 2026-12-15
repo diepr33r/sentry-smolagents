@@ -224,7 +224,7 @@ def compose_all(raw_dir: Path, out_dir: Path) -> None:
             left_caption="Hero tasks · V1 vs V2 side-by-side · Open in Sentry links",
             left_colors=(PURPLE_ACCENT, TEXT_MAIN),
             right_badge="TAB 2 · ANALYTICS",
-            right_caption="Real v1.0-baseline (22.1%) vs v2.0-optimized (84.4%)",
+            right_caption="Real v1.0-baseline (22.1%, 77t) vs v2.0-optimized (75.0%, 56t)",
             right_colors=(EMERALD_BG, EMERALD_TEXT),
         )
         kb = (out_dir / "10_web_demo_ui.png").stat().st_size // 1024
@@ -234,6 +234,46 @@ def compose_all(raw_dir: Path, out_dir: Path) -> None:
         dst = out_dir / "10_web_demo_ui.png"
         im.save(dst, format="PNG", optimize=True)
         print(f"[SINGLE] 10_web_demo_ui.png ({im.width}x{im.height})")
+
+    # 11: Side-by-side Sentry AI Agents Overview filtered by Release v1.0-baseline vs v2.0-optimized
+    s11a = raw_dir / "11a_sentry_v1_release.png"
+    s11b = raw_dir / "11b_sentry_v2_release.png"
+    if s11a.exists() and s11b.exists():
+        w, h = compose_side_by_side(
+            s11a,
+            s11b,
+            out_dir / "11_sentry_releases_v1_vs_v2.png",
+            title="In-Sentry Release Comparison · v1.0-baseline vs v2.0-optimized (7D)",
+            subtitle="AI Agents Overview filtered by Release inside quangdiep.sentry.io — more tool calls in fewer LLM calls & half the peak duration",
+            left_badge="v1.0-baseline",
+            left_caption="185 LLM calls · 218 tools · Peak P95 ~2.8min · 22.1% pass",
+            left_colors=(ROSE_BG, ROSE_TEXT),
+            right_badge="v2.0-optimized",
+            right_caption="175 LLM calls · 255 tools · Peak P95 ~1.3min/48s · 75.0% pass",
+            right_colors=(EMERALD_BG, EMERALD_TEXT),
+        )
+        kb = (out_dir / "11_sentry_releases_v1_vs_v2.png").stat().st_size // 1024
+        print(f"[COMPOSE] 11_sentry_releases_v1_vs_v2.png ({w}x{h}, {kb} KB)")
+
+    # 12: Side-by-side Same-Model V2 Waterfall showing Sequential (120b) vs Parallel (Qwen) ToolCallingAgent
+    s12a = raw_dir / "12a_trace_120b_b05_tool.png"
+    s12b = raw_dir / "12b_trace_qwen_b02_parallel.png"
+    if s12a.exists() and s12b.exists():
+        w, h = compose_side_by_side(
+            s12a,
+            s12b,
+            out_dir / "12_trace_same_model_v2_reversal.png",
+            title="Why '~30% Fewer Tokens' Flips by Model: Sequential vs Parallel Tool Calls",
+            subtitle="V2 ToolCallingAgent traces in Sentry — sequential staircase on gpt-oss-120b (left) vs 4 parallel tool spans on qwen3.8-27b (right)",
+            left_badge="120B · SEQUENTIAL",
+            left_caption="B05 · 5 steps · 14,201 tok · 27.3s (CodeAgent: 1 step / 3,409 tok)",
+            left_colors=(AMBER_BG, AMBER_TEXT),
+            right_badge="QWEN · PARALLEL",
+            right_caption="B02 · 2 steps · 4 concurrent tools · 6,139 tok · 2.83s (beats CodeAgent)",
+            right_colors=(EMERALD_BG, EMERALD_TEXT),
+        )
+        kb = (out_dir / "12_trace_same_model_v2_reversal.png").stat().st_size // 1024
+        print(f"[COMPOSE] 12_trace_same_model_v2_reversal.png ({w}x{h}, {kb} KB)")
 
 
 def main() -> None:

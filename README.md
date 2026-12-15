@@ -2,7 +2,7 @@
 
 **First-class Sentry AI Agent Tracing (`gen_ai.*`) integration, reproducible real-API benchmark harness, trace-driven V2 optimizations, and live FastAPI demo UI for [Hugging Face `smolagents`](https://github.com/huggingface/smolagents).**
 
-Built for the [Sentry Agent Tracing Challenge](https://dev.to/challenges/sentry-2026-12-02) on `sentry-sdk 3.1.0` and `smolagents 1.26.0`.
+Built for the [Sentry Agent Tracing Challenge](https://dev.to/challenges/sentry-2026-12-02) (`sentry-smolagents v0.2.0`, pinned to `sentry-sdk>=3.1.0,<4.0.0` and `smolagents>=1.26.0,<2.0.0`).
 
 ---
 
@@ -12,7 +12,7 @@ Sentry ships official AI Agent Monitoring integrations for OpenAI, Anthropic, La
 
 `sentry-smolagents` fills that gap with a drop-in `SmolagentsIntegration` that emits full OpenTelemetry/Sentry GenAI span trees (including **nested tool calls executed inside `CodeAgent`'s Python sandbox**), prevents double `gen_ai.chat` tracing when `OpenAIServerModel` wraps the OpenAI client, and groups multi-turn memory sessions via `gen_ai.conversation.id`.
 
-Using those real production traces across **3 open-weight models on Groq** (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) and **5 zero-key live APIs**, we diagnosed 5 concrete failure modes in `v1.0-baseline` and built `v2.0-optimized`, lifting matched-pair pass rate from **28.6% to 82.1% (+53.5pp)** and eliminating **100%** of `HTTP 429 OTPM`, `HTTP 413 TPM/ITPM`, and `HTTP 400 tool_choice` crashes.
+Using **133 clean live-API runs** (`77` `v1.0-baseline` + `56` `v2.0-optimized`) across **3 open-weight models on Groq** (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) and **5 zero-key live APIs**, we diagnosed 5 concrete failure modes in `v1.0-baseline` and built `v2.0-optimized` — lifting **44 exact matched-pair pass rates from 22.7% to 77.3% (+54.6pp)**, slashing **Wasted Tokens from 62.6% to 18.3%** (**Tokens/PASS -60.9%**), eliminating **100%** of `HTTP 429 OTPM`, `HTTP 413 TPM/ITPM`, `HTTP 400 tool_choice`, and `Max steps` failures, and discovering that Hugging Face's *"~30% fewer tokens"* claim **flips by model** depending on sequential vs native parallel tool calling.
 
 ---
 
@@ -23,7 +23,8 @@ Using those real production traces across **3 open-weight models on Groq** (`ope
 
 
 ![3-level nested CodeAgent waterfall on Task B01](docs/screenshots/04_trace_b01_codeagent_waterfall.png)
-![Before vs After Task A03 V1 vs V2](docs/screenshots/07_trace_a03_v1_vs_v2.png)
+![In-Sentry Release Comparison v1.0-baseline vs v2.0-optimized](docs/screenshots/11_sentry_releases_v1_vs_v2.png)
+![Sequential vs Parallel ToolCallingAgent Reversal in Sentry](docs/screenshots/12_trace_same_model_v2_reversal.png)
 ![Live FastAPI Web Demo UI](docs/screenshots/10_web_demo_ui.png)
 
 ---
@@ -127,29 +128,40 @@ Open **http://127.0.0.1:8000** for two tabs:
 
 All numbers below come directly from [results/v1.0-baseline/summary.md](results/v1.0-baseline/summary.md), [results/v2.0-optimized/summary.md](results/v2.0-optimized/summary.md), and [results/v1_vs_v2_comparison.md](results/v1_vs_v2_comparison.md) (100% live APIs: PyPI, npm, Open-Meteo, Hacker News Firebase, and real messy CSV `data/oss_packages_audit.csv`; zero mocks).
 
-### Matched-Pair Improvement (28 Exact Same Model × Agent × Task Turns)
+### Matched-Pair Improvement & Token Efficiency (44 Exact Same Model × Agent × Task Turns)
 
-| Model | Agent | Matched Turns | V1 Pass Rate | V2 Pass Rate (Delta) | Err Runs (V1 → V2) | P50 Latency (V1 → V2) | Avg Tokens (V1 → V2) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `openai/gpt-oss-120b` | `CodeAgent` | 14 | 7/14 (50.0%) | **12/14 (85.7%, +35.7pp)** | 3 → **0** | 28.11s → **17.274s (-38.5%)** | 9,447.4 → **7,107.4 (-24.8%)** |
-| `qwen/qwen3.8-27b` | `CodeAgent` | 10 | 1/10 (10.0%) | **9/10 (90.0%, +80.0pp)** | 9 → **0** | 1.765s* → 40.120s | 1,905.7* → 6,968.4 |
-| `openai/gpt-oss-20b` | `ToolCallingAgent` | 4 | 0/4 (0.0%) | **2/4 (50.0%, +50.0pp)** | 4 → **2** | 42.513s → **41.011s (-3.5%)** | 6,654.0* → 8,024.5 |
-| **Combined Matched** | **All** | **28** | **8/28 (28.6%)** | **23/28 (82.1%, +53.5pp)** | **16 → 2** | 13.048s* → 30.523s | 6,354.9* → 7,188.8 |
+| Scope (V1 → V2) | Turns | V1 → V2 Pass Rate | Err Runs | Wasted Tokens % | Tokens / PASS | PASS-only Avg Tok | PASS-only P50 (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **All Clean Turns** (`77` → `56`) | 77 → 56 | 22.1% → **75.0% (+52.9pp)** | 50 → **11** | 55.3% → **19.0%** | 24,537 → **10,448 (-57.4%)** | 10,969 → **8,466 (-22.8%)** | 52.93 → **29.44 (-44.4%)** |
+| **ALL MATCHED PAIRS** | **44** | **22.7% → 77.3% (+54.6pp)** | **29 → 7** | **62.6% → 18.3%** | **23,529 → 9,189 (-60.9%)** | **8,809 → 7,504 (-14.8%)** | 26.13 → 27.84 |
+| `openai/gpt-oss-120b` · `CodeAgent` | 14 | 50.0% → **85.7% (+35.7pp)** | 3 → **0** | 55.0% → **9.8%** | 18,895 → **8,292 (-56.1%)** | 8,495 → **7,477 (-12.0%)** | 22.28 → **20.29** |
+| `openai/gpt-oss-120b` · `ToolCallingAgent` | 6 | 0.0% → **33.3% (+33.3pp)** | 6 → 4 | 100.0% → **42.7%** | n/a → 27,302 | n/a → 15,652 | n/a → 68.22 |
+| `qwen/qwen3.8-27b` · `CodeAgent` | 10 | 10.0% → **90.0% (+80.0pp)** | 9 → **0** | 60.0% → **13.6%** | 19,057 → **7,743 (-59.4%)** | 7,614 → **6,688 (-12.2%)** | 10.67* → 39.95 |
+| `qwen/qwen3.8-27b` · `ToolCallingAgent` | 10 | 20.0% → **90.0% (+70.0pp)** | 7 → **1** | 52.7% → **0.0%** | 22,229 → **6,282 (-71.7%)** | 10,504 → **6,282 (-40.2%)** | 58.98 → **20.11 (-65.9%)** |
+| `openai/gpt-oss-20b` · `ToolCallingAgent` | 4 | 0.0% → **50.0% (+50.0pp)** | 4 → **2** | 100.0% → **45.8%** | n/a → 16,049 | n/a → 8,695 | n/a → 41.01 |
 
-*\*In V1, 9/10 `qwen3.8-27b` turns crashed on Step 1 (`HTTP 429 OTPM 1000`), while 4/4 `gpt-oss-20b ToolCallingAgent` turns failed mid-run (`HTTP 413 TPM` / `tool_choice`), making V1 averages artificially skewed. Additionally, `openai/gpt-oss-20b` with V2 `AdaptiveAgent` achieved **4/4 (100.0%)** — rescuing small-model execution from 0% to 100%.*
+*\*In V1, 9/10 `qwen3.8-27b CodeAgent` turns crashed on Step 1 (`HTTP 429 OTPM 1000`), leaving only `n=1` passing turn for V1 PASS-only P50. Separately, `openai/gpt-oss-20b` routed via V2 `AdaptiveAgent` achieved **4/4 (100.0%)** — rescuing small-model execution from 0% to 100%.*
 
-> **Groq Free Tier Quota Transparency:** Because Groq Free Tier enforces a rolling 24-hour `200,000 TPD` limit per model, `v1.0-baseline` collected 77 clean turns and `v2.0-optimized` collected 32 clean turns (with fail-fast TPD handling preventing false error records). Remaining turns can be resumed seamlessly via `--resume` once the rolling 24h window clears.
+### Controlled Same-Model V2 Head-to-Head (`CodeAgent` vs `ToolCallingAgent`, 24 Exact Pairs)
+
+| Model | Paired Turns | Code Pass | Tool Pass | Code/Tool Err | Code vs Tool Steps | Code vs Tool Avg Tok | Code vs Tool P50 (s) | Verdict |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `openai/gpt-oss-120b` | 14 | **12/14 (85.7%)** | 6/14 (42.9%) | **0 / 8** | 2.07 vs 4.71 (**-56.1%**) | 7,107 vs 10,064 (**-29.4%**) | **17.3** vs 43.0 | **Claim CONFIRMED** (sequential tool caller) |
+| `qwen/qwen3.8-27b` | 10 | 9/10 (90.0%) | 9/10 (90.0%) | **0 / 1** | 2.10 vs 2.00 (**+5.0%**) | 6,968 vs **5,653** (**+23.3%**) | 40.1 vs **20.0** | **Claim REVERSED** (native parallel tool calls) |
+| **ALL PAIRED MODELS** | **24** | **21/24 (87.5%)** | **15/24 (62.5%)** | **0 / 9** | **2.08 vs 3.58 (-41.9%)** | **7,050 vs 8,226 (-14.3%)** | 30.5 vs 26.2 | **Tokens/PASS: 8,057 vs 13,162 (-38.8%)** |
 
 ### Root-Cause Elimination (5 Trace-Driven Fixes · Per-Turn Rate)
 
-| Root Cause Observed in Sentry | Fix in `v2.0-optimized` | V1 (77 turns) | V2 (32 turns) | Per-Turn Rate Delta |
+| Root Cause Observed in Sentry | Fix in `v2.0-optimized` | V1 (77 turns) | V2 (56 turns) | Per-Turn Rate Delta |
 |---|---|---:|---:|---:|
-| `HTTP 429 (OTPM 1000)` | Fix #2: `V2ModelAdapter` (`max_tokens=800` for Qwen 3.8) | 13/77 (16.9%) | **0/32 (0.0%)** | **-100%** |
-| `HTTP 413 (ITPM + TPM bloat)` | Fix #1: Tool Output Projection (**-87.0%** across 5 external APIs; PyPI **-97.3%**) | 17/77 (22.1%) | **0/32 (0.0%)** | **-100%** |
-| `HTTP 400 (Tool choice none/required)` | Fix #3: `tool_choice="auto"` + plain-text `final_answer` fallback + CodeAgent prompt guard | 14/77 (18.2%) | **0/32 (0.0%)** | **-100%** |
-| `Max steps reached` | Fixes #1 + #3 + #4 | 1/77 (1.3%) | **0/32 (0.0%)** | **-100%** |
-| `HTTP 400 (Tool schema / JSON args)` | Fix #3: Strict schema instructions + Fix #5 Adaptive routing | 6/77 (7.8%) | **2/32 (6.2%)** *(0/24 on `120b`/`qwen`)* | -20.5% |
-| Step-level `InterpreterError` + `AgentParsingError` | Fix #4: Expanded authorized imports + `max_print_outputs_length=2000` | 13/77 (16.9%) | **4/32 (12.5%)** *(2/32 = **6.2%** excl. 2 transient SSL timeouts)* | **-63.0%** *(code/parse)* |
+| `HTTP 429 (OTPM 1000)` | Fix #2: `V2ModelAdapter` (`max_tokens=800` for Qwen 3.8) | 13/77 (16.9%) | **0/56 (0.0%)** | **-100%** |
+| `HTTP 413 (ITPM + TPM bloat)` | Fix #1: Tool Output Projection (**-87.0%** across 5 external APIs; PyPI **-97.3%**) | 17/77 (22.1%) | **0/56 (0.0%)** | **-100%** |
+| `HTTP 400 (Tool choice none/required)` | Fix #3: `tool_choice="auto"` + plain-text `final_answer` fallback + CodeAgent prompt guard | 14/77 (18.2%) | **0/56 (0.0%)** | **-100%** |
+| `Max steps reached` | Fixes #1 + #3 + #4 | 1/77 (1.3%) | **0/56 (0.0%)** | **-100%** |
+| `Wrong answer (eval failed)` | All V2 fixes | 9/77 (11.7%) | **3/56 (5.4%)** | **-54.2%** |
+| `HTTP 400 (Tool schema / hallucinated tool names)` | Fix #3 + Fix #5 Adaptive routing | 6/77 (7.8%) | 11/56 (19.6%)* | +152.1%* |
+
+*\*Adding 14 `gpt-oss-120b ToolCallingAgent` V2 turns exposed 8 schema/hallucinated-tool errors (`'answer'`, `'json'`, `filter_category: null`) that were previously masked in V1 by Step-1 `tool_choice="required"` crashes (`CodeAgent` had `0/24` such errors across `120b`/`qwen`).*
 
 ---
 

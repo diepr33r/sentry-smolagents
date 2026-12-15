@@ -12,6 +12,7 @@ from summarize_results import (
     _aggregate_group,
     classify_failure_reason,
     load_deduped_records,
+    percentile,
     summarize_error_breakdown,
 )
 
@@ -98,6 +99,122 @@ def _pct_delta(old_val: float, new_val: float) -> str:
     delta = ((new_val - old_val) / old_val) * 100.0
     sign = "+" if delta > 0 else ""
     return f"{sign}{delta:.1f}%"
+
+
+def _compute_token_efficiency(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute wasted token share, tokens per passing turn, and PASS-only latency/tokens."""
+    n = len(records)
+    passed_recs = [r for r in records if r.get("passed")]
+    failed_recs = [r for r in records if not r.get("passed")]
+    total_tokens = sum(int(r.get("total_tokens") or 0) for r in records)
+    passed_tokens = sum(int(r.get("total_tokens") or 0) for r in passed_recs)
+    wasted_tokens = sum(int(r.get("total_tokens") or 0) for r in failed_recs)
+    wasted_pct = round((wasted_tokens / total_tokens) * 100.0, 1) if total_tokens > 0 else 0.0
+    n_pass = len(passed_recs)
+    tokens_per_pass = round(total_tokens / n_pass, 1) if n_pass > 0 else None
+    pass_only_avg_tokens = round(passed_tokens / n_pass, 1) if n_pass > 0 else None
+    pass_only_p50_latency_s = (
+        round(percentile([float(r.get("latency_s") or 0.0) for r in passed_recs], 50.0), 3)
+        if n_pass > 0
+        else None
+    )
+    pass_only_avg_steps = (
+        round(sum(int(r.get("turn_steps") or 0) for r in passed_recs) / n_pass, 2)
+        if n_pass > 0
+        else None
+    )
+    return {
+        "turns": n,
+        "passed": n_pass,
+        "failed": len(failed_recs),
+        "pass_rate_pct": round((n_pass / n * 100.0) if n else 0.0, 1),
+        "total_tokens": total_tokens,
+        "passed_tokens": passed_tokens,
+        "wasted_tokens": wasted_tokens,
+        "wasted_tokens_pct": wasted_pct,
+        "tokens_per_pass": tokens_per_pass,
+        "pass_only_avg_tokens": pass_only_avg_tokens,
+        "pass_only_p50_latency_s": pass_only_p50_latency_s,
+        "pass_only_avg_steps": pass_only_avg_steps,
+    }
+
+
+def _collect_token_efficiency(
+    v1_records: list[dict[str, Any]],
+    v2_records: list[dict[str, Any]],
+) -> dict[str, Any]:
+    v1_idx = _index_by_key(v1_records)
+    v2_idx = _index_by_key(v2_records)
+    common_keys = sorted(set(v1_idx.keys()) & set(v2_idx.keys()))
+
+    grouped_keys: dict[tuple[str, str], list[RunKey]] = defaultdict(list)
+    for k in common_keys:
+        grouped_keys[(k[0], k[1])].append(k)
+
+    matched_rows: list[dict[str, Any]] = []
+    for (model, agent_key), keys in sorted(grouped_keys.items()):
+        v1_sub = [v1_idx[k] for k in keys]
+        v2_sub = [v2_idx[k] for k in keys]
+        matched_rows.append(
+            {
+                "scope": f"{model} · {v2_sub[0].get('agent_type') or agent_key}",
+                "model": model,
+                "agent_key": agent_key,
+                "v1": _compute_token_efficiency(v1_sub),
+                "v2": _compute_token_efficiency(v2_sub),
+            }
+        )
+    if common_keys:
+        matched_rows.append(
+            {
+                "scope": "ALL MATCHED PAIRS",
+                "model": "ALL MATCHED PAIRS",
+                "agent_key": "all",
+                "v1": _compute_token_efficiency([v1_idx[k] for k in common_keys]),
+                "v2": _compute_token_efficiency([v2_idx[k] for k in common_keys]),
+            }
+        )
+
+    # Same-model V2 CodeAgent vs ToolCallingAgent efficiency
+    v2_same_model: list[dict[str, Any]] = []
+    all_code_rs: list[dict[str, Any]] = []
+    all_tool_rs: list[dict[str, Any]] = []
+    for m in sorted({str(r.get("model") or "") for r in v2_records}):
+        code_keys = {(k[2], k[3]) for k in v2_idx if k[0] == m and k[1] == "code"}
+        tool_keys = {(k[2], k[3]) for k in v2_idx if k[0] == m and k[1] == "tool"}
+        common = sorted(code_keys & tool_keys)
+        if not common:
+            continue
+        code_rs = [v2_idx[(m, "code", t, ti)] for t, ti in common]
+        tool_rs = [v2_idx[(m, "tool", t, ti)] for t, ti in common]
+        all_code_rs.extend(code_rs)
+        all_tool_rs.extend(tool_rs)
+        v2_same_model.append(
+            {
+                "model": m,
+                "paired_turns": len(common),
+                "code": _compute_token_efficiency(code_rs),
+                "tool": _compute_token_efficiency(tool_rs),
+            }
+        )
+    if len(v2_same_model) > 1:
+        v2_same_model.append(
+            {
+                "model": "ALL PAIRED MODELS",
+                "paired_turns": len(all_code_rs),
+                "code": _compute_token_efficiency(all_code_rs),
+                "tool": _compute_token_efficiency(all_tool_rs),
+            }
+        )
+
+    return {
+        "overall": {
+            "v1": _compute_token_efficiency(v1_records),
+            "v2": _compute_token_efficiency(v2_records),
+        },
+        "matched_pairs": matched_rows,
+        "v2_same_model": v2_same_model,
+    }
 
 
 def _count_root_causes(records: list[dict[str, Any]]) -> dict[str, int]:
@@ -216,9 +333,15 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
     v2_idx = _index_by_key(v2_records)
     by_model_code_tool: list[dict[str, Any]] = []
     by_cat_code_tool: list[dict[str, Any]] = []
+    same_model_task_pairs: list[dict[str, Any]] = []
 
     models = sorted({str(r.get("model") or "") for r in v2_records})
     categories = sorted({str(r.get("category") or "") for r in v2_records})
+
+    all_paired_code: list[dict[str, Any]] = []
+    all_paired_tool: list[dict[str, Any]] = []
+    all_cat_code: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    all_cat_tool: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     for m in models:
         code_keys = {(k[2], k[3]) for k in v2_idx if k[0] == m and k[1] == "code"}
@@ -228,6 +351,8 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
             continue
         code_rs = [v2_idx[(m, "code", t, ti)] for t, ti in common]
         tool_rs = [v2_idx[(m, "tool", t, ti)] for t, ti in common]
+        all_paired_code.extend(code_rs)
+        all_paired_tool.extend(tool_rs)
         sc = _aggregate_group(code_rs)
         st = _aggregate_group(tool_rs)
         by_model_code_tool.append(
@@ -241,6 +366,37 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
                 "code_vs_tool_p50_pct": _pct_delta(st["p50_latency_s"], sc["p50_latency_s"]),
             }
         )
+        for t, ti in common:
+            cr = v2_idx[(m, "code", t, ti)]
+            tr = v2_idx[(m, "tool", t, ti)]
+            same_model_task_pairs.append(
+                {
+                    "model": m,
+                    "task_id": t,
+                    "turn_index": ti,
+                    "category": cr.get("category"),
+                    "code": {
+                        "trace_id": cr.get("trace_id"),
+                        "status": cr.get("status"),
+                        "passed": cr.get("passed"),
+                        "failure_reason": classify_failure_reason(cr),
+                        "total_tokens": cr.get("total_tokens", 0),
+                        "latency_s": cr.get("latency_s", 0.0),
+                        "turn_steps": cr.get("turn_steps", 0),
+                        "tool_calls": cr.get("tool_calls_count", 0),
+                    },
+                    "tool": {
+                        "trace_id": tr.get("trace_id"),
+                        "status": tr.get("status"),
+                        "passed": tr.get("passed"),
+                        "failure_reason": classify_failure_reason(tr),
+                        "total_tokens": tr.get("total_tokens", 0),
+                        "latency_s": tr.get("latency_s", 0.0),
+                        "turn_steps": tr.get("turn_steps", 0),
+                        "tool_calls": tr.get("tool_calls_count", 0),
+                    },
+                }
+            )
         for cat in categories:
             cat_common = [
                 (t, ti) for t, ti in common if v2_idx[(m, "code", t, ti)].get("category") == cat
@@ -249,6 +405,8 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
                 continue
             c_sub = [v2_idx[(m, "code", t, ti)] for t, ti in cat_common]
             t_sub = [v2_idx[(m, "tool", t, ti)] for t, ti in cat_common]
+            all_cat_code[cat].extend(c_sub)
+            all_cat_tool[cat].extend(t_sub)
             scc = _aggregate_group(c_sub)
             stt = _aggregate_group(t_sub)
             by_cat_code_tool.append(
@@ -260,6 +418,39 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
                     "tool": stt,
                     "code_vs_tool_tokens_pct": _pct_delta(stt["avg_tokens"], scc["avg_tokens"]),
                     "code_vs_tool_steps_pct": _pct_delta(stt["avg_steps"], scc["avg_steps"]),
+                    "code_vs_tool_p50_pct": _pct_delta(stt["p50_latency_s"], scc["p50_latency_s"]),
+                }
+            )
+
+    if len(by_model_code_tool) > 1:
+        sc_all = _aggregate_group(all_paired_code)
+        st_all = _aggregate_group(all_paired_tool)
+        by_model_code_tool.append(
+            {
+                "model": "ALL PAIRED MODELS",
+                "paired_turns": len(all_paired_code),
+                "code": sc_all,
+                "tool": st_all,
+                "code_vs_tool_tokens_pct": _pct_delta(st_all["avg_tokens"], sc_all["avg_tokens"]),
+                "code_vs_tool_steps_pct": _pct_delta(st_all["avg_steps"], sc_all["avg_steps"]),
+                "code_vs_tool_p50_pct": _pct_delta(st_all["p50_latency_s"], sc_all["p50_latency_s"]),
+            }
+        )
+        for cat in categories:
+            if not all_cat_code.get(cat):
+                continue
+            scc = _aggregate_group(all_cat_code[cat])
+            stt = _aggregate_group(all_cat_tool[cat])
+            by_cat_code_tool.append(
+                {
+                    "category": cat,
+                    "model": "ALL PAIRED MODELS",
+                    "paired_turns": len(all_cat_code[cat]),
+                    "code": scc,
+                    "tool": stt,
+                    "code_vs_tool_tokens_pct": _pct_delta(stt["avg_tokens"], scc["avg_tokens"]),
+                    "code_vs_tool_steps_pct": _pct_delta(stt["avg_steps"], scc["avg_steps"]),
+                    "code_vs_tool_p50_pct": _pct_delta(stt["p50_latency_s"], scc["p50_latency_s"]),
                 }
             )
 
@@ -267,6 +458,7 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
         "overall": overall_rows,
         "paired_code_vs_tool_overall": by_model_code_tool,
         "paired_code_vs_tool_by_category": by_cat_code_tool,
+        "same_model_task_pairs": same_model_task_pairs,
     }
 
 
@@ -386,10 +578,10 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "### V2 Paired CodeAgent vs ToolCallingAgent (Testing Hugging Face's '~30% fewer tokens' Claim)",
+            "### V2 Controlled Same-Model Head-to-Head: CodeAgent vs ToolCallingAgent (Testing Hugging Face's '~30% fewer tokens' Claim)",
             "",
-            "| Scope / Category | Model | Paired Turns | Code Pass | Tool Pass | Code Avg Tok | Tool Avg Tok | Code vs Tool Tokens | Code Avg Steps | Tool Avg Steps |",
-            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| Scope / Category | Model | Paired Turns | Code Pass | Tool Pass | Code/Tool Err | Code Avg Steps | Tool Avg Steps | Steps Delta | Code Avg Tok | Tool Avg Tok | Tokens Delta | Code P50 (s) | Tool P50 (s) |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for row in report["v2_head_to_head"]["paired_code_vs_tool_overall"]:
@@ -398,8 +590,10 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
             f"| **ALL PAIRED** | {row['model']} | {row['paired_turns']} | "
             f"{sc['passed']}/{sc['turns']} ({sc['pass_rate_pct']}%) | "
             f"{st['passed']}/{st['turns']} ({st['pass_rate_pct']}%) | "
+            f"{sc['error_runs']}/{st['error_runs']} | "
+            f"{sc['avg_steps']} | {st['avg_steps']} | **{row['code_vs_tool_steps_pct']}** | "
             f"{sc['avg_tokens']} | {st['avg_tokens']} | **{row['code_vs_tool_tokens_pct']}** | "
-            f"{sc['avg_steps']} | {st['avg_steps']} |"
+            f"{sc['p50_latency_s']} | {st['p50_latency_s']} |"
         )
     for row in report["v2_head_to_head"]["paired_code_vs_tool_by_category"]:
         sc, st = row["code"], row["tool"]
@@ -407,16 +601,58 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
             f"| {row['category']} | {row['model']} | {row['paired_turns']} | "
             f"{sc['passed']}/{sc['turns']} ({sc['pass_rate_pct']}%) | "
             f"{st['passed']}/{st['turns']} ({st['pass_rate_pct']}%) | "
+            f"{sc['error_runs']}/{st['error_runs']} | "
+            f"{sc['avg_steps']} | {st['avg_steps']} | {row['code_vs_tool_steps_pct']} | "
             f"{sc['avg_tokens']} | {st['avg_tokens']} | {row['code_vs_tool_tokens_pct']} | "
-            f"{sc['avg_steps']} | {st['avg_steps']} |"
+            f"{sc['p50_latency_s']} | {st['p50_latency_s']} |"
         )
 
+    def _fmt_opt(val: Any, suffix: str = "") -> str:
+        return "n/a" if val is None else f"{val}{suffix}"
+
+    te = report.get("token_efficiency", {})
     lines.extend(
         [
             "",
-            "## 3. Root-Cause Elimination (V1 Baseline vs V2 Optimized)",
+            "## 3. Token Efficiency, Wasted Tokens % & PASS-Only Metrics",
             "",
-            "| Root-Cause Category | V1 Count (77 turns) | V2 Count | Delta |",
+            "| Scope | Release / Agent | Turns | Passed | Total Tokens | Wasted Tokens | Wasted % | Tokens / PASS | PASS-only Avg Tok | PASS-only P50 (s) |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    if te.get("overall"):
+        for label_ver, key_ver in (("v1.0-baseline", "v1"), ("v2.0-optimized", "v2")):
+            e = te["overall"][key_ver]
+            lines.append(
+                f"| **ALL TURNS** | {label_ver} | {e['turns']} | {e['passed']} ({e['pass_rate_pct']}%) | "
+                f"{e['total_tokens']} | {e['wasted_tokens']} | **{e['wasted_tokens_pct']}%** | "
+                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} |"
+            )
+    for row in te.get("matched_pairs", []):
+        for label_ver, key_ver in (("V1 (matched)", "v1"), ("V2 (matched)", "v2")):
+            e = row[key_ver]
+            lines.append(
+                f"| {row['scope']} | {label_ver} | {e['turns']} | {e['passed']} ({e['pass_rate_pct']}%) | "
+                f"{e['total_tokens']} | {e['wasted_tokens']} | {e['wasted_tokens_pct']}% | "
+                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} |"
+            )
+    for row in te.get("v2_same_model", []):
+        for label_ag, key_ag in (("V2 CodeAgent", "code"), ("V2 ToolCallingAgent", "tool")):
+            e = row[key_ag]
+            lines.append(
+                f"| Same-Model V2 ({row['model']}) | {label_ag} | {e['turns']} | {e['passed']} ({e['pass_rate_pct']}%) | "
+                f"{e['total_tokens']} | {e['wasted_tokens']} | {e['wasted_tokens_pct']}% | "
+                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} |"
+            )
+
+    v1_n = report["v1_total_turns"]
+    v2_n = report["v2_total_turns"]
+    lines.extend(
+        [
+            "",
+            "## 4. Root-Cause Elimination (V1 Baseline vs V2 Optimized)",
+            "",
+            f"| Root-Cause Category | V1 ({v1_n} turns) | V2 ({v2_n} turns) | Per-Turn Rate Delta |",
             "|---|---:|---:|---:|",
         ]
     )
@@ -424,12 +660,14 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
     rc2 = report["root_causes"]["v2"]
     for key in rc1:
         c1, c2 = rc1[key], rc2.get(key, 0)
-        lines.append(f"| {key} | {c1} | {c2} | {_pct_delta(float(c1), float(c2))} |")
+        r1 = (c1 / v1_n * 100.0) if v1_n else 0.0
+        r2 = (c2 / v2_n * 100.0) if v2_n else 0.0
+        lines.append(f"| {key} | {c1} ({r1:.1f}%) | {c2} ({r2:.1f}%) | {_pct_delta(r1, r2)} |")
 
     lines.extend(
         [
             "",
-            "## 4. Before / After Sentry Trace Pairs (V1 vs V2)",
+            "## 5. Before / After Sentry Trace Pairs (V1 vs V2)",
             "",
         ]
     )
@@ -498,6 +736,7 @@ def compare_v1_v2(
         "v2_chat_origins": v2_chat_origins,
         "matched_pairs": _collect_matched_pairs(v1_records, v2_records),
         "v2_head_to_head": _collect_v2_head_to_head(v2_records),
+        "token_efficiency": _collect_token_efficiency(v1_records, v2_records),
         "root_causes": {
             "v1": _count_root_causes(v1_records),
             "v2": _count_root_causes(v2_records),

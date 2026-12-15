@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sentry-smolagents"
-version = "0.1.0"
+version = "0.2.0"
 description = "Sentry AI Agent Tracing integration for HuggingFace smolagents"
 requires-python = ">=3.10"
 dependencies = [
-    "sentry-sdk",
-    "smolagents",
+    "sentry-sdk>=3.1.0,<4.0.0",
+    "smolagents>=1.26.0,<2.0.0",
     "openai",
     "python-dotenv",
     "httpx",
