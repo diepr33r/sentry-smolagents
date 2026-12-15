@@ -263,7 +263,7 @@ def compose_all(raw_dir: Path, out_dir: Path) -> None:
             s12a,
             s12b,
             out_dir / "12_trace_same_model_v2_reversal.png",
-            title="Why '~30% Fewer Tokens' Flips by Model: Sequential vs Parallel Tool Calls",
+            title="Why '~30% Fewer Steps' Flips by Model: Sequential vs Parallel Tool Calls",
             subtitle="V2 ToolCallingAgent traces in Sentry — sequential staircase on gpt-oss-120b (left) vs 4 parallel tool spans on qwen3.8-27b (right)",
             left_badge="120B · SEQUENTIAL",
             left_caption="B05 · 5 steps · 14,201 tok · 27.3s (CodeAgent: 1 step / 3,409 tok)",

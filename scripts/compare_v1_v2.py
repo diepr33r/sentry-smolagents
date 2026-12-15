@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import random
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,15 @@ from summarize_results import (
 )
 
 RunKey = tuple[str, str, str, int]  # (model, agent_key, task_id, turn_index)
+
+# Effective per-1M token pricing (input_usd, output_usd) calibrated to Sentry Model Details (screenshot 02):
+# 313K/37K gpt-oss-120b -> $0.097; 246K/10.8K qwen3.8-27b -> $0.142; 130K/7.8K gpt-oss-20b -> $0.0234 (sum $0.263).
+# Used solely for transparent estimated cost modeling (Groq runs executed on free tier; not billed spend).
+MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "openai/gpt-oss-120b": (0.24, 0.60),
+    "qwen/qwen3.8-27b": (0.50, 1.80),
+    "openai/gpt-oss-20b": (0.15, 0.50),
+}
 
 BEFORE_AFTER_SPECS: tuple[dict[str, Any], ...] = (
     {
@@ -101,6 +112,83 @@ def _pct_delta(old_val: float, new_val: float) -> str:
     return f"{sign}{delta:.1f}%"
 
 
+def _estimate_record_cost_usd(rec: dict[str, Any]) -> float:
+    model = str(rec.get("model") or "")
+    in_rate, out_rate = MODEL_PRICING_PER_1M.get(model, (0.25, 0.75))
+    in_tok = int(rec.get("input_tokens") or 0)
+    out_tok = int(rec.get("output_tokens") or 0)
+    return (in_tok * in_rate + out_tok * out_rate) / 1_000_000.0
+
+
+def _exact_sign_test_pvalue(diffs: list[float]) -> dict[str, Any]:
+    """Exact two-sided binomial sign test on paired differences (code - tool)."""
+    neg = sum(1 for d in diffs if d < 0)
+    pos = sum(1 for d in diffs if d > 0)
+    ties = sum(1 for d in diffs if d == 0)
+    n_nz = neg + pos
+    if n_nz == 0:
+        p_val = 1.0
+    else:
+        k = min(neg, pos)
+        tail = sum(math.comb(n_nz, i) for i in range(k + 1)) / (2 ** n_nz)
+        p_val = min(1.0, 2.0 * tail)
+    return {
+        "n_pairs": len(diffs),
+        "code_lower": neg,
+        "code_higher": pos,
+        "ties": ties,
+        "n_nonzero": n_nz,
+        "p_value": round(p_val, 4),
+    }
+
+
+def _bootstrap_mean_ci(
+    diffs: list[float],
+    *,
+    resamples: int = 2000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Nonparametric 95% percentile bootstrap CI for the mean of paired differences."""
+    if not diffs:
+        return {"mean": 0.0, "ci95_low": 0.0, "ci95_high": 0.0}
+    n = len(diffs)
+    mean_val = sum(diffs) / n
+    rng = random.Random(seed)
+    boot_means: list[float] = []
+    for _ in range(resamples):
+        sample_sum = sum(diffs[rng.randrange(n)] for _ in range(n))
+        boot_means.append(sample_sum / n)
+    boot_means.sort()
+    lo = percentile(boot_means, 2.5)
+    hi = percentile(boot_means, 97.5)
+    return {
+        "mean": round(mean_val, 2),
+        "ci95_low": round(lo, 2),
+        "ci95_high": round(hi, 2),
+    }
+
+
+def _compute_mechanism_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
+    n = len(records)
+    chat_calls = sum(int(r.get("chat_calls_count") or 0) for r in records)
+    tool_calls = sum(int(r.get("tool_calls_count") or 0) for r in records)
+    out_tokens = sum(int(r.get("output_tokens") or 0) for r in records)
+    in_tokens = sum(int(r.get("input_tokens") or 0) for r in records)
+    return {
+        "turns": n,
+        "total_chat_calls": chat_calls,
+        "avg_chat_calls": round(chat_calls / n, 2) if n else 0.0,
+        "total_tool_calls": tool_calls,
+        "avg_tool_calls": round(tool_calls / n, 2) if n else 0.0,
+        "tool_calls_per_llm_call": round(tool_calls / chat_calls, 2) if chat_calls else 0.0,
+        "total_input_tokens": in_tokens,
+        "avg_input_tokens": round(in_tokens / n, 1) if n else 0.0,
+        "total_output_tokens": out_tokens,
+        "avg_output_tokens": round(out_tokens / n, 1) if n else 0.0,
+        "output_tokens_per_llm_call": round(out_tokens / chat_calls, 1) if chat_calls else 0.0,
+    }
+
+
 def _compute_token_efficiency(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Compute wasted token share, tokens per passing turn, and PASS-only latency/tokens."""
     n = len(records)
@@ -123,6 +211,12 @@ def _compute_token_efficiency(records: list[dict[str, Any]]) -> dict[str, Any]:
         if n_pass > 0
         else None
     )
+    total_cost_usd = sum(_estimate_record_cost_usd(r) for r in records)
+    passed_cost_usd = sum(_estimate_record_cost_usd(r) for r in passed_recs)
+    wasted_cost_usd = sum(_estimate_record_cost_usd(r) for r in failed_recs)
+    wasted_cost_pct = round((wasted_cost_usd / total_cost_usd) * 100.0, 1) if total_cost_usd > 0 else 0.0
+    cost_per_pass_usd = (total_cost_usd / n_pass) if n_pass > 0 else None
+    pass_only_avg_cost_usd = (passed_cost_usd / n_pass) if n_pass > 0 else None
     return {
         "turns": n,
         "passed": n_pass,
@@ -136,6 +230,13 @@ def _compute_token_efficiency(records: list[dict[str, Any]]) -> dict[str, Any]:
         "pass_only_avg_tokens": pass_only_avg_tokens,
         "pass_only_p50_latency_s": pass_only_p50_latency_s,
         "pass_only_avg_steps": pass_only_avg_steps,
+        "total_cost_usd": round(total_cost_usd, 5),
+        "passed_cost_usd": round(passed_cost_usd, 5),
+        "wasted_cost_usd": round(wasted_cost_usd, 5),
+        "wasted_cost_pct": wasted_cost_pct,
+        "cost_per_pass_usd": round(cost_per_pass_usd, 5) if cost_per_pass_usd is not None else None,
+        "cost_per_10k_passes_usd": round(cost_per_pass_usd * 10_000, 2) if cost_per_pass_usd is not None else None,
+        "pass_only_avg_cost_usd": round(pass_only_avg_cost_usd, 5) if pass_only_avg_cost_usd is not None else None,
     }
 
 
@@ -343,6 +444,25 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
     all_cat_code: dict[str, list[dict[str, Any]]] = defaultdict(list)
     all_cat_tool: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
+    paired_stats: list[dict[str, Any]] = []
+    mechanism_breakdown: list[dict[str, Any]] = []
+
+    def _build_pair_stats(scope_label: str, c_list: list[dict[str, Any]], t_list: list[dict[str, Any]]) -> dict[str, Any]:
+        step_diffs = [float(int(c.get("turn_steps") or 0) - int(t.get("turn_steps") or 0)) for c, t in zip(c_list, t_list)]
+        tok_diffs = [float(int(c.get("total_tokens") or 0) - int(t.get("total_tokens") or 0)) for c, t in zip(c_list, t_list)]
+        return {
+            "scope": scope_label,
+            "n_pairs": len(c_list),
+            "steps_diff_code_minus_tool": {
+                **_bootstrap_mean_ci(step_diffs, resamples=2000, seed=42),
+                "sign_test": _exact_sign_test_pvalue(step_diffs),
+            },
+            "tokens_diff_code_minus_tool": {
+                **_bootstrap_mean_ci(tok_diffs, resamples=2000, seed=42),
+                "sign_test": _exact_sign_test_pvalue(tok_diffs),
+            },
+        }
+
     for m in models:
         code_keys = {(k[2], k[3]) for k in v2_idx if k[0] == m and k[1] == "code"}
         tool_keys = {(k[2], k[3]) for k in v2_idx if k[0] == m and k[1] == "tool"}
@@ -351,6 +471,15 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
             continue
         code_rs = [v2_idx[(m, "code", t, ti)] for t, ti in common]
         tool_rs = [v2_idx[(m, "tool", t, ti)] for t, ti in common]
+        paired_stats.append(_build_pair_stats(m, code_rs, tool_rs))
+        mechanism_breakdown.append(
+            {
+                "model": m,
+                "paired_turns": len(common),
+                "code": _compute_mechanism_metrics(code_rs),
+                "tool": _compute_mechanism_metrics(tool_rs),
+            }
+        )
         all_paired_code.extend(code_rs)
         all_paired_tool.extend(tool_rs)
         sc = _aggregate_group(code_rs)
@@ -423,6 +552,15 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
             )
 
     if len(by_model_code_tool) > 1:
+        paired_stats.append(_build_pair_stats("ALL PAIRED MODELS", all_paired_code, all_paired_tool))
+        mechanism_breakdown.append(
+            {
+                "model": "ALL PAIRED MODELS",
+                "paired_turns": len(all_paired_code),
+                "code": _compute_mechanism_metrics(all_paired_code),
+                "tool": _compute_mechanism_metrics(all_paired_tool),
+            }
+        )
         sc_all = _aggregate_group(all_paired_code)
         st_all = _aggregate_group(all_paired_tool)
         by_model_code_tool.append(
@@ -459,6 +597,8 @@ def _collect_v2_head_to_head(v2_records: list[dict[str, Any]]) -> dict[str, Any]
         "paired_code_vs_tool_overall": by_model_code_tool,
         "paired_code_vs_tool_by_category": by_cat_code_tool,
         "same_model_task_pairs": same_model_task_pairs,
+        "paired_statistical_tests": paired_stats,
+        "mechanism_breakdown": mechanism_breakdown,
     }
 
 
@@ -578,7 +718,7 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "### V2 Controlled Same-Model Head-to-Head: CodeAgent vs ToolCallingAgent (Testing Hugging Face's '~30% fewer tokens' Claim)",
+            "### V2 Controlled Same-Model Head-to-Head: CodeAgent vs ToolCallingAgent (Testing Hugging Face's '~30% Fewer Steps' Claim)",
             "",
             "| Scope / Category | Model | Paired Turns | Code Pass | Tool Pass | Code/Tool Err | Code Avg Steps | Tool Avg Steps | Steps Delta | Code Avg Tok | Tool Avg Tok | Tokens Delta | Code P50 (s) | Tool P50 (s) |",
             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -607,6 +747,49 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
             f"{sc['p50_latency_s']} | {st['p50_latency_s']} |"
         )
 
+    pstats = report["v2_head_to_head"].get("paired_statistical_tests", [])
+    if pstats:
+        lines.extend(
+            [
+                "",
+                "### Paired Statistical Tests (CodeAgent - ToolCallingAgent · Exact Binomial Sign Test & 95% Bootstrap CI, 2,000 resamples, seed=42)",
+                "",
+                "| Scope | Pairs | Steps Diff Mean [95% CI] | Steps Sign Test (Code<Tool / > / Tie, p) | Tokens Diff Mean [95% CI] | Tokens Sign Test (Code<Tool / > / Tie, p) |",
+                "|---|---:|---|---|---|---|",
+            ]
+        )
+        for st_row in pstats:
+            sd = st_row["steps_diff_code_minus_tool"]
+            td = st_row["tokens_diff_code_minus_tool"]
+            ss, ts = sd["sign_test"], td["sign_test"]
+            lines.append(
+                f"| {st_row['scope']} | {st_row['n_pairs']} | "
+                f"{sd['mean']:+.2f} [{sd['ci95_low']:+.2f}, {sd['ci95_high']:+.2f}] | "
+                f"{ss['code_lower']}/{ss['code_higher']}/{ss['ties']} (p={ss['p_value']}) | "
+                f"{td['mean']:+.1f} [{td['ci95_low']:+.1f}, {td['ci95_high']:+.1f}] | "
+                f"{ts['code_lower']}/{ts['code_higher']}/{ts['ties']} (p={ts['p_value']}) |"
+            )
+
+    mechs = report["v2_head_to_head"].get("mechanism_breakdown", [])
+    if mechs:
+        lines.extend(
+            [
+                "",
+                "### Dual-Mechanism Breakdown (Tool Calls / LLM Call & Output Tokens · Same-Model V2 Pairs)",
+                "",
+                "| Model | Agent | Turns | Total LLM Calls | Total Tool Calls | Tool Calls / LLM Call | Avg Output Tok / Turn | Output Tok / LLM Call |",
+                "|---|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for mb in mechs:
+            for lbl, key_ag in (("CodeAgent", "code"), ("ToolCallingAgent", "tool")):
+                m = mb[key_ag]
+                lines.append(
+                    f"| {mb['model']} | {lbl} | {m['turns']} | {m['total_chat_calls']} | "
+                    f"{m['total_tool_calls']} | {m['tool_calls_per_llm_call']} | "
+                    f"{m['avg_output_tokens']} | {m['output_tokens_per_llm_call']} |"
+                )
+
     def _fmt_opt(val: Any, suffix: str = "") -> str:
         return "n/a" if val is None else f"{val}{suffix}"
 
@@ -614,35 +797,43 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 3. Token Efficiency, Wasted Tokens % & PASS-Only Metrics",
+            "## 3. Token & Estimated Cost Efficiency, Wasted % & PASS-Only Metrics",
             "",
-            "| Scope | Release / Agent | Turns | Passed | Total Tokens | Wasted Tokens | Wasted % | Tokens / PASS | PASS-only Avg Tok | PASS-only P50 (s) |",
-            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "*Estimated cost modeled from Sentry Model Details catalog rates (`gpt-oss-120b` $0.24/$0.60, `qwen3.8-27b` $0.50/$1.80, `gpt-oss-20b` $0.15/$0.50 per 1M in/out tokens; not billed Groq free-tier spend).*",
+            "",
+            "| Scope | Release / Agent | Turns | Passed | Total Tokens | Wasted % | Tokens / PASS | PASS-only Avg Tok | PASS-only P50 (s) | Est. Total $ | Est. Wasted $ | Est. $/PASS | Est. $/10k PASS |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
+    def _fmt_usd(val: Any, dec: int = 4) -> str:
+        return "n/a" if val is None else f"${val:.{dec}f}"
+
     if te.get("overall"):
         for label_ver, key_ver in (("v1.0-baseline", "v1"), ("v2.0-optimized", "v2")):
             e = te["overall"][key_ver]
             lines.append(
                 f"| **ALL TURNS** | {label_ver} | {e['turns']} | {e['passed']} ({e['pass_rate_pct']}%) | "
-                f"{e['total_tokens']} | {e['wasted_tokens']} | **{e['wasted_tokens_pct']}%** | "
-                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} |"
+                f"{e['total_tokens']} | **{e['wasted_tokens_pct']}%** | "
+                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} | "
+                f"{_fmt_usd(e['total_cost_usd'])} | {_fmt_usd(e['wasted_cost_usd'])} | {_fmt_usd(e['cost_per_pass_usd'], 5)} | {_fmt_usd(e['cost_per_10k_passes_usd'], 2)} |"
             )
     for row in te.get("matched_pairs", []):
         for label_ver, key_ver in (("V1 (matched)", "v1"), ("V2 (matched)", "v2")):
             e = row[key_ver]
             lines.append(
                 f"| {row['scope']} | {label_ver} | {e['turns']} | {e['passed']} ({e['pass_rate_pct']}%) | "
-                f"{e['total_tokens']} | {e['wasted_tokens']} | {e['wasted_tokens_pct']}% | "
-                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} |"
+                f"{e['total_tokens']} | {e['wasted_tokens_pct']}% | "
+                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} | "
+                f"{_fmt_usd(e['total_cost_usd'])} | {_fmt_usd(e['wasted_cost_usd'])} | {_fmt_usd(e['cost_per_pass_usd'], 5)} | {_fmt_usd(e['cost_per_10k_passes_usd'], 2)} |"
             )
     for row in te.get("v2_same_model", []):
         for label_ag, key_ag in (("V2 CodeAgent", "code"), ("V2 ToolCallingAgent", "tool")):
             e = row[key_ag]
             lines.append(
                 f"| Same-Model V2 ({row['model']}) | {label_ag} | {e['turns']} | {e['passed']} ({e['pass_rate_pct']}%) | "
-                f"{e['total_tokens']} | {e['wasted_tokens']} | {e['wasted_tokens_pct']}% | "
-                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} |"
+                f"{e['total_tokens']} | {e['wasted_tokens_pct']}% | "
+                f"{_fmt_opt(e['tokens_per_pass'])} | {_fmt_opt(e['pass_only_avg_tokens'])} | {_fmt_opt(e['pass_only_p50_latency_s'])} | "
+                f"{_fmt_usd(e['total_cost_usd'])} | {_fmt_usd(e['wasted_cost_usd'])} | {_fmt_usd(e['cost_per_pass_usd'], 5)} | {_fmt_usd(e['cost_per_10k_passes_usd'], 2)} |"
             )
 
     v1_n = report["v1_total_turns"]

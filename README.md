@@ -12,7 +12,7 @@ Sentry ships official AI Agent Monitoring integrations for OpenAI, Anthropic, La
 
 `sentry-smolagents` fills that gap with a drop-in `SmolagentsIntegration` that emits full OpenTelemetry/Sentry GenAI span trees (including **nested tool calls executed inside `CodeAgent`'s Python sandbox**), prevents double `gen_ai.chat` tracing when `OpenAIServerModel` wraps the OpenAI client, and groups multi-turn memory sessions via `gen_ai.conversation.id`.
 
-Using **133 clean live-API runs** (`77` `v1.0-baseline` + `56` `v2.0-optimized`) across **3 open-weight models on Groq** (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) and **5 zero-key live APIs**, we diagnosed 5 concrete failure modes in `v1.0-baseline` and built `v2.0-optimized` — lifting **44 exact matched-pair pass rates from 22.7% to 77.3% (+54.6pp)**, slashing **Wasted Tokens from 62.6% to 18.3%** (**Tokens/PASS -60.9%**), eliminating **100%** of `HTTP 429 OTPM`, `HTTP 413 TPM/ITPM`, `HTTP 400 tool_choice`, and `Max steps` failures, and discovering that Hugging Face's *"~30% fewer tokens"* claim **flips by model** depending on sequential vs native parallel tool calling.
+Using **133 clean live-API runs** (`77` `v1.0-baseline` + `56` `v2.0-optimized`) across **3 open-weight models on Groq** (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) and **5 zero-key live APIs**, we diagnosed 5 concrete failure modes in `v1.0-baseline` and built `v2.0-optimized` — lifting **44 exact matched-pair pass rates from 22.7% to 77.3% (+54.6pp)**, slashing **Wasted Tokens from 62.6% to 18.3%** (**Tokens/PASS -60.9%**, estimated **`$/PASS` -55.8%**), eliminating **100%** of `HTTP 429 OTPM`, `HTTP 413 TPM/ITPM`, `HTTP 400 tool_choice`, and `Max steps` failures, and showing that Hugging Face's *"~30% fewer steps"* claim **flips by model** depending on sequential vs native parallel tool calling and output token overhead.
 
 ---
 
@@ -128,27 +128,31 @@ Open **http://127.0.0.1:8000** for two tabs:
 
 All numbers below come directly from [results/v1.0-baseline/summary.md](results/v1.0-baseline/summary.md), [results/v2.0-optimized/summary.md](results/v2.0-optimized/summary.md), and [results/v1_vs_v2_comparison.md](results/v1_vs_v2_comparison.md) (100% live APIs: PyPI, npm, Open-Meteo, Hacker News Firebase, and real messy CSV `data/oss_packages_audit.csv`; zero mocks).
 
-### Matched-Pair Improvement & Token Efficiency (44 Exact Same Model × Agent × Task Turns)
+### Matched-Pair Improvement, Token & Estimated Cost Efficiency (44 Exact Pairs)
 
-| Scope (V1 → V2) | Turns | V1 → V2 Pass Rate | Err Runs | Wasted Tokens % | Tokens / PASS | PASS-only Avg Tok | PASS-only P50 (s) |
+*Raw per-turn averages rose on matched pairs (`+32.8%` tokens, `+25.7%` P50 latency) because 29/44 V1 turns crashed cheaply on Step 1; fair PASS-only and cost-per-pass metrics below capture true efficiency. Estimated costs use Sentry Model Details catalog rates (`gpt-oss-120b` `$0.24/$0.60`, `qwen3.8-27b` `$0.50/$1.80`, `gpt-oss-20b` `$0.15/$0.50` per 1M in/out tokens; not billed Groq free-tier spend).*
+
+| Scope (V1 → V2) | Turns | V1 → V2 Pass Rate | Err Runs | Wasted Tok % | Tokens / PASS | PASS-only Tok | Est. $/10K PASS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **All Clean Turns** (`77` → `56`) | 77 → 56 | 22.1% → **75.0% (+52.9pp)** | 50 → **11** | 55.3% → **19.0%** | 24,537 → **10,448 (-57.4%)** | 10,969 → **8,466 (-22.8%)** | 52.93 → **29.44 (-44.4%)** |
-| **ALL MATCHED PAIRS** | **44** | **22.7% → 77.3% (+54.6pp)** | **29 → 7** | **62.6% → 18.3%** | **23,529 → 9,189 (-60.9%)** | **8,809 → 7,504 (-14.8%)** | 26.13 → 27.84 |
-| `openai/gpt-oss-120b` · `CodeAgent` | 14 | 50.0% → **85.7% (+35.7pp)** | 3 → **0** | 55.0% → **9.8%** | 18,895 → **8,292 (-56.1%)** | 8,495 → **7,477 (-12.0%)** | 22.28 → **20.29** |
-| `openai/gpt-oss-120b` · `ToolCallingAgent` | 6 | 0.0% → **33.3% (+33.3pp)** | 6 → 4 | 100.0% → **42.7%** | n/a → 27,302 | n/a → 15,652 | n/a → 68.22 |
-| `qwen/qwen3.8-27b` · `CodeAgent` | 10 | 10.0% → **90.0% (+80.0pp)** | 9 → **0** | 60.0% → **13.6%** | 19,057 → **7,743 (-59.4%)** | 7,614 → **6,688 (-12.2%)** | 10.67* → 39.95 |
-| `qwen/qwen3.8-27b` · `ToolCallingAgent` | 10 | 20.0% → **90.0% (+70.0pp)** | 7 → **1** | 52.7% → **0.0%** | 22,229 → **6,282 (-71.7%)** | 10,504 → **6,282 (-40.2%)** | 58.98 → **20.11 (-65.9%)** |
-| `openai/gpt-oss-20b` · `ToolCallingAgent` | 4 | 0.0% → **50.0% (+50.0pp)** | 4 → **2** | 100.0% → **45.8%** | n/a → 16,049 | n/a → 8,695 | n/a → 41.01 |
+| **All Clean Turns** (`77` → `56`) | 77 → 56 | 22.1% → **75.0% (+52.9pp)** | 50 → **11** | 55.3% → **19.0%** | 24,537 → **10,448 (-57.4%)** | 10,969 → **8,466** | $93.39 → **$34.88 (-62.6%)** |
+| **ALL MATCHED PAIRS** | **44** | **22.7% → 77.3% (+54.6pp)** | **29 → 7** | **62.6% → 18.3%** | **23,529 → 9,189 (-60.9%)** | **8,809 → 7,504** | **$78.47 → $34.66 (-55.8%)** |
+| `openai/gpt-oss-120b` · `CodeAgent` | 14 | 50.0% → **85.7% (+35.7pp)** | 3 → **0** | 55.0% → **9.8%** | 18,895 → **8,292 (-56.1%)** | 8,495 → **7,477** | $53.30 → **$23.20** |
+| `openai/gpt-oss-120b` · `ToolCallingAgent` | 6 | 0.0% → **33.3% (+33.3pp)** | 6 → 4 | 100.0% → **42.7%** | n/a → 27,302 | n/a → 15,652 | n/a → $69.56 |
+| `qwen/qwen3.8-27b` · `CodeAgent` | 10 | 10.0% → **90.0% (+80.0pp)** | 9 → **0** | 60.0% → **13.6%** | 19,057 → **7,743 (-59.4%)** | 7,614 → **6,688** | $103.01 → **$44.94** |
+| `qwen/qwen3.8-27b` · `ToolCallingAgent` | 10 | 20.0% → **90.0% (+70.0pp)** | 7 → **1** | 52.7% → **0.0%** | 22,229 → **6,282 (-71.7%)** | 10,504 → **6,282** | $116.59 → **$33.79** |
+| `openai/gpt-oss-20b` · `ToolCallingAgent` | 4 | 0.0% → **50.0% (+50.0pp)** | 4 → **2** | 100.0% → **45.8%** | n/a → 16,049 | n/a → 8,695 | n/a → $26.14 |
 
-*\*In V1, 9/10 `qwen3.8-27b CodeAgent` turns crashed on Step 1 (`HTTP 429 OTPM 1000`), leaving only `n=1` passing turn for V1 PASS-only P50. Separately, `openai/gpt-oss-20b` routed via V2 `AdaptiveAgent` achieved **4/4 (100.0%)** — rescuing small-model execution from 0% to 100%.*
+*\*Separately, `openai/gpt-oss-20b` routed via V2 `AdaptiveAgent` achieved **4/4 (100.0%)** — rescuing small-model execution from 0% to 100%.*
 
 ### Controlled Same-Model V2 Head-to-Head (`CodeAgent` vs `ToolCallingAgent`, 24 Exact Pairs)
 
-| Model | Paired Turns | Code Pass | Tool Pass | Code/Tool Err | Code vs Tool Steps | Code vs Tool Avg Tok | Code vs Tool P50 (s) | Verdict |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `openai/gpt-oss-120b` | 14 | **12/14 (85.7%)** | 6/14 (42.9%) | **0 / 8** | 2.07 vs 4.71 (**-56.1%**) | 7,107 vs 10,064 (**-29.4%**) | **17.3** vs 43.0 | **Claim CONFIRMED** (sequential tool caller) |
-| `qwen/qwen3.8-27b` | 10 | 9/10 (90.0%) | 9/10 (90.0%) | **0 / 1** | 2.10 vs 2.00 (**+5.0%**) | 6,968 vs **5,653** (**+23.3%**) | 40.1 vs **20.0** | **Claim REVERSED** (native parallel tool calls) |
-| **ALL PAIRED MODELS** | **24** | **21/24 (87.5%)** | **15/24 (62.5%)** | **0 / 9** | **2.08 vs 3.58 (-41.9%)** | **7,050 vs 8,226 (-14.3%)** | 30.5 vs 26.2 | **Tokens/PASS: 8,057 vs 13,162 (-38.8%)** |
+*All deltas oriented as `Code vs Tool` (`negative = CodeAgent lower`). Statistical checks use exact two-sided Paired Sign Tests & 95% Bootstrap CIs (2,000 resamples, `seed=42`).*
+
+| Model | Paired | Code Pass | Tool Pass | Code/Tool Err | Code vs Tool Steps | Code vs Tool Avg Tok | Tool/LLM Call & Avg Out Tok | Verdict on "~30% Fewer Steps" |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| `openai/gpt-oss-120b` | 14 | **12/14 (85.7%)** | 6/14 (42.9%) | **0 / 8** | 2.07 vs 4.71 (**-56.1%**, `p=0.001`) | 7,107 vs 10,064 (**-29.4%**) | Code `2.69` / `787` vs Tool `0.64` / `448` | **CONFIRMED** (sequential tool caller; Est. `$23.20` vs `$60.12`/10K) |
+| `qwen/qwen3.8-27b` | 10 | 9/10 (90.0%) | 9/10 (90.0%) | **0 / 1** | 2.10 vs 2.00 (**+5.0%**, `p=1.0`) | 6,968 vs **5,653** (**+23.3%**, `p=0.0215`) | Code `2.71` / `431` vs Tool `1.60` / `165` | **REVERSED** (parallel fan-out + 2.6× less output; Est. `$33.79` vs `$44.94`/10K) |
+| **ALL PAIRED** | **24** | **21/24 (87.5%)** | **15/24 (62.5%)** | **0 / 9** | **2.08 vs 3.58 (-41.9%, `p=0.0129`)** | **7,050 vs 8,226 (-14.3%)** | Code `2.70` / `638` vs Tool `0.86` / `330` | **Tokens/PASS: 8,057 vs 13,162 (-38.8%)** |
 
 ### Root-Cause Elimination (5 Trace-Driven Fixes · Per-Turn Rate)
 

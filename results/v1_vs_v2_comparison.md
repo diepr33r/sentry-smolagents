@@ -26,7 +26,7 @@
 | qwen/qwen3.8-27b | CodeAgent | 10 | 9/10 (90.0%) | 0 | 40.12 | 61.206 | 6537.6/430.8/6968.4 | 2.1 | 57 | 2/1 |
 | qwen/qwen3.8-27b | ToolCallingAgent | 10 | 9/10 (90.0%) | 1 | 20.049 | 33.461 | 5488.7/164.7/5653.4 | 2.0 | 32 | 0/0 |
 
-### V2 Controlled Same-Model Head-to-Head: CodeAgent vs ToolCallingAgent (Testing Hugging Face's '~30% fewer tokens' Claim)
+### V2 Controlled Same-Model Head-to-Head: CodeAgent vs ToolCallingAgent (Testing Hugging Face's '~30% Fewer Steps' Claim)
 
 | Scope / Category | Model | Paired Turns | Code Pass | Tool Pass | Code/Tool Err | Code Avg Steps | Tool Avg Steps | Steps Delta | Code Avg Tok | Tool Avg Tok | Tokens Delta | Code P50 (s) | Tool P50 (s) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -42,30 +42,51 @@
 | multi_item_aggregation | ALL PAIRED MODELS | 10 | 10/10 (100.0%) | 8/10 (80.0%) | 0/2 | 2.6 | 4.3 | -39.5% | 9475.5 | 10854.3 | -12.7% | 45.369 | 25.882 |
 | simple_lookup | ALL PAIRED MODELS | 12 | 10/12 (83.3%) | 7/12 (58.3%) | 0/5 | 1.83 | 3.33 | -45.0% | 5600.8 | 7181.2 | -22.0% | 24.09 | 33.007 |
 
-## 3. Token Efficiency, Wasted Tokens % & PASS-Only Metrics
+### Paired Statistical Tests (CodeAgent - ToolCallingAgent · Exact Binomial Sign Test & 95% Bootstrap CI, 2,000 resamples, seed=42)
 
-| Scope | Release / Agent | Turns | Passed | Total Tokens | Wasted Tokens | Wasted % | Tokens / PASS | PASS-only Avg Tok | PASS-only P50 (s) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **ALL TURNS** | v1.0-baseline | 77 | 17 (22.1%) | 417131 | 230667 | **55.3%** | 24537.1 | 10968.5 | 52.926 |
-| **ALL TURNS** | v2.0-optimized | 56 | 42 (75.0%) | 438822 | 83257 | **19.0%** | 10448.1 | 8465.8 | 29.441 |
-| openai/gpt-oss-120b · CodeAgent | V1 (matched) | 14 | 7 (50.0%) | 132264 | 72796 | 55.0% | 18894.9 | 8495.4 | 22.28 |
-| openai/gpt-oss-120b · CodeAgent | V2 (matched) | 14 | 12 (85.7%) | 99504 | 9776 | 9.8% | 8292.0 | 7477.3 | 20.289 |
-| openai/gpt-oss-120b · ToolCallingAgent | V1 (matched) | 6 | 0 (0.0%) | 12895 | 12895 | 100.0% | n/a | n/a | n/a |
-| openai/gpt-oss-120b · ToolCallingAgent | V2 (matched) | 6 | 2 (33.3%) | 54603 | 23300 | 42.7% | 27301.5 | 15651.5 | 68.221 |
-| openai/gpt-oss-20b · ToolCallingAgent | V1 (matched) | 4 | 0 (0.0%) | 26616 | 26616 | 100.0% | n/a | n/a | n/a |
-| openai/gpt-oss-20b · ToolCallingAgent | V2 (matched) | 4 | 2 (50.0%) | 32098 | 14708 | 45.8% | 16049.0 | 8695.0 | 41.011 |
-| qwen/qwen3.8-27b · CodeAgent | V1 (matched) | 10 | 1 (10.0%) | 19057 | 11443 | 60.0% | 19057.0 | 7614.0 | 10.674 |
-| qwen/qwen3.8-27b · CodeAgent | V2 (matched) | 10 | 9 (90.0%) | 69684 | 9494 | 13.6% | 7742.7 | 6687.8 | 39.951 |
-| qwen/qwen3.8-27b · ToolCallingAgent | V1 (matched) | 10 | 2 (20.0%) | 44458 | 23450 | 52.7% | 22229.0 | 10504.0 | 58.975 |
-| qwen/qwen3.8-27b · ToolCallingAgent | V2 (matched) | 10 | 9 (90.0%) | 56534 | 0 | 0.0% | 6281.6 | 6281.6 | 20.108 |
-| ALL MATCHED PAIRS | V1 (matched) | 44 | 10 (22.7%) | 235290 | 147200 | 62.6% | 23529.0 | 8809.0 | 26.127 |
-| ALL MATCHED PAIRS | V2 (matched) | 44 | 34 (77.3%) | 312423 | 57278 | 18.3% | 9188.9 | 7504.3 | 27.837 |
-| Same-Model V2 (openai/gpt-oss-120b) | V2 CodeAgent | 14 | 12 (85.7%) | 99504 | 9776 | 9.8% | 8292.0 | 7477.3 | 20.289 |
-| Same-Model V2 (openai/gpt-oss-120b) | V2 ToolCallingAgent | 14 | 6 (42.9%) | 140889 | 49279 | 35.0% | 23481.5 | 15268.3 | 44.355 |
-| Same-Model V2 (qwen/qwen3.8-27b) | V2 CodeAgent | 10 | 9 (90.0%) | 69684 | 9494 | 13.6% | 7742.7 | 6687.8 | 39.951 |
-| Same-Model V2 (qwen/qwen3.8-27b) | V2 ToolCallingAgent | 10 | 9 (90.0%) | 56534 | 0 | 0.0% | 6281.6 | 6281.6 | 20.108 |
-| Same-Model V2 (ALL PAIRED MODELS) | V2 CodeAgent | 24 | 21 (87.5%) | 169188 | 19270 | 11.4% | 8056.6 | 7139.0 | 30.628 |
-| Same-Model V2 (ALL PAIRED MODELS) | V2 ToolCallingAgent | 24 | 15 (62.5%) | 197423 | 49279 | 25.0% | 13161.5 | 9876.3 | 27.269 |
+| Scope | Pairs | Steps Diff Mean [95% CI] | Steps Sign Test (Code<Tool / > / Tie, p) | Tokens Diff Mean [95% CI] | Tokens Sign Test (Code<Tool / > / Tie, p) |
+|---|---:|---|---|---|---|
+| openai/gpt-oss-120b | 14 | -2.64 [-3.64, -1.71] | 11/0/3 (p=0.001) | -2956.1 [-6183.5, +193.6] | 9/5/0 (p=0.424) |
+| qwen/qwen3.8-27b | 10 | +0.10 [-0.20, +0.40] | 1/2/7 (p=1.0) | +1315.0 [+2.0, +2745.2] | 1/9/0 (p=0.0215) |
+| ALL PAIRED MODELS | 24 | -1.50 [-2.25, -0.75] | 12/2/10 (p=0.0129) | -1176.5 [-3349.9, +840.8] | 10/14/0 (p=0.5413) |
+
+### Dual-Mechanism Breakdown (Tool Calls / LLM Call & Output Tokens · Same-Model V2 Pairs)
+
+| Model | Agent | Turns | Total LLM Calls | Total Tool Calls | Tool Calls / LLM Call | Avg Output Tok / Turn | Output Tok / LLM Call |
+|---|---|---:|---:|---:|---:|---:|---:|
+| openai/gpt-oss-120b | CodeAgent | 14 | 29 | 78 | 2.69 | 786.6 | 379.8 |
+| openai/gpt-oss-120b | ToolCallingAgent | 14 | 66 | 42 | 0.64 | 448.2 | 95.1 |
+| qwen/qwen3.8-27b | CodeAgent | 10 | 21 | 57 | 2.71 | 430.8 | 205.1 |
+| qwen/qwen3.8-27b | ToolCallingAgent | 10 | 20 | 32 | 1.6 | 164.7 | 82.3 |
+| ALL PAIRED MODELS | CodeAgent | 24 | 50 | 135 | 2.7 | 638.4 | 306.4 |
+| ALL PAIRED MODELS | ToolCallingAgent | 24 | 86 | 74 | 0.86 | 330.1 | 92.1 |
+
+## 3. Token & Estimated Cost Efficiency, Wasted % & PASS-Only Metrics
+
+*Estimated cost modeled from Sentry Model Details catalog rates (`gpt-oss-120b` $0.24/$0.60, `qwen3.8-27b` $0.50/$1.80, `gpt-oss-20b` $0.15/$0.50 per 1M in/out tokens; not billed Groq free-tier spend).*
+
+| Scope | Release / Agent | Turns | Passed | Total Tokens | Wasted % | Tokens / PASS | PASS-only Avg Tok | PASS-only P50 (s) | Est. Total $ | Est. Wasted $ | Est. $/PASS | Est. $/10k PASS |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **ALL TURNS** | v1.0-baseline | 77 | 17 (22.1%) | 417131 | **55.3%** | 24537.1 | 10968.5 | 52.926 | $0.1588 | $0.0807 | $0.00934 | $93.39 |
+| **ALL TURNS** | v2.0-optimized | 56 | 42 (75.0%) | 438822 | **19.0%** | 10448.1 | 8465.8 | 29.441 | $0.1465 | $0.0230 | $0.00349 | $34.88 |
+| openai/gpt-oss-120b · CodeAgent | V1 (matched) | 14 | 7 (50.0%) | 132264 | 55.0% | 18894.9 | 8495.4 | 22.28 | $0.0373 | $0.0207 | $0.00533 | $53.30 |
+| openai/gpt-oss-120b · CodeAgent | V2 (matched) | 14 | 12 (85.7%) | 99504 | 9.8% | 8292.0 | 7477.3 | 20.289 | $0.0278 | $0.0029 | $0.00232 | $23.20 |
+| openai/gpt-oss-120b · ToolCallingAgent | V1 (matched) | 6 | 0 (0.0%) | 12895 | 100.0% | n/a | n/a | n/a | $0.0033 | $0.0033 | n/a | n/a |
+| openai/gpt-oss-120b · ToolCallingAgent | V2 (matched) | 6 | 2 (33.3%) | 54603 | 42.7% | 27301.5 | 15651.5 | 68.221 | $0.0139 | $0.0059 | $0.00696 | $69.56 |
+| openai/gpt-oss-20b · ToolCallingAgent | V1 (matched) | 4 | 0 (0.0%) | 26616 | 100.0% | n/a | n/a | n/a | $0.0043 | $0.0043 | n/a | n/a |
+| openai/gpt-oss-20b · ToolCallingAgent | V2 (matched) | 4 | 2 (50.0%) | 32098 | 45.8% | 16049.0 | 8695.0 | 41.011 | $0.0052 | $0.0024 | $0.00261 | $26.14 |
+| qwen/qwen3.8-27b · CodeAgent | V1 (matched) | 10 | 1 (10.0%) | 19057 | 60.0% | 19057.0 | 7614.0 | 10.674 | $0.0103 | $0.0062 | $0.01030 | $103.01 |
+| qwen/qwen3.8-27b · CodeAgent | V2 (matched) | 10 | 9 (90.0%) | 69684 | 13.6% | 7742.7 | 6687.8 | 39.951 | $0.0404 | $0.0051 | $0.00449 | $44.94 |
+| qwen/qwen3.8-27b · ToolCallingAgent | V1 (matched) | 10 | 2 (20.0%) | 44458 | 52.7% | 22229.0 | 10504.0 | 58.975 | $0.0233 | $0.0126 | $0.01166 | $116.59 |
+| qwen/qwen3.8-27b · ToolCallingAgent | V2 (matched) | 10 | 9 (90.0%) | 56534 | 0.0% | 6281.6 | 6281.6 | 20.108 | $0.0304 | $0.0000 | $0.00338 | $33.79 |
+| ALL MATCHED PAIRS | V1 (matched) | 44 | 10 (22.7%) | 235290 | 62.6% | 23529.0 | 8809.0 | 26.127 | $0.0785 | $0.0470 | $0.00785 | $78.47 |
+| ALL MATCHED PAIRS | V2 (matched) | 44 | 34 (77.3%) | 312423 | 18.3% | 9188.9 | 7504.3 | 27.837 | $0.1178 | $0.0163 | $0.00347 | $34.66 |
+| Same-Model V2 (openai/gpt-oss-120b) | V2 CodeAgent | 14 | 12 (85.7%) | 99504 | 9.8% | 8292.0 | 7477.3 | 20.289 | $0.0278 | $0.0029 | $0.00232 | $23.20 |
+| Same-Model V2 (openai/gpt-oss-120b) | V2 ToolCallingAgent | 14 | 6 (42.9%) | 140889 | 35.0% | 23481.5 | 15268.3 | 44.355 | $0.0361 | $0.0126 | $0.00601 | $60.12 |
+| Same-Model V2 (qwen/qwen3.8-27b) | V2 CodeAgent | 10 | 9 (90.0%) | 69684 | 13.6% | 7742.7 | 6687.8 | 39.951 | $0.0404 | $0.0051 | $0.00449 | $44.94 |
+| Same-Model V2 (qwen/qwen3.8-27b) | V2 ToolCallingAgent | 10 | 9 (90.0%) | 56534 | 0.0% | 6281.6 | 6281.6 | 20.108 | $0.0304 | $0.0000 | $0.00338 | $33.79 |
+| Same-Model V2 (ALL PAIRED MODELS) | V2 CodeAgent | 24 | 21 (87.5%) | 169188 | 11.4% | 8056.6 | 7139.0 | 30.628 | $0.0683 | $0.0080 | $0.00325 | $32.52 |
+| Same-Model V2 (ALL PAIRED MODELS) | V2 ToolCallingAgent | 24 | 15 (62.5%) | 197423 | 25.0% | 13161.5 | 9876.3 | 27.269 | $0.0665 | $0.0126 | $0.00443 | $44.32 |
 
 ## 4. Root-Cause Elimination (V1 Baseline vs V2 Optimized)
 
