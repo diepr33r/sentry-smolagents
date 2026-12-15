@@ -1,4 +1,4 @@
-"""Build a crisp 1080p narrated demo video (docs/demo_video.mp4) using Pillow + edge-tts + ffmpeg."""
+"""Build a crisp 1080p narrated V2.2 demo video (docs/demo_video.mp4) using Pillow + edge-tts + ffmpeg."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 WIDTH = 1920
 HEIGHT = 1080
 FPS = 24
-VOICE = "en-US-AndrewMultilingualNeural"
-VOICE_RATE = "+15%"
+VOICE = "en-US-AndrewNeural"
+VOICE_RATE = "+22%"
 
 BG = (13, 10, 22)           # #0d0a16
 CARD = (25, 20, 42)         # #19142a
@@ -29,6 +29,7 @@ EMERALD_BG = (6, 78, 59)
 ROSE = (244, 63, 94)
 ROSE_BG = (136, 19, 55)
 AMBER = (245, 158, 11)
+AMBER_BG = (146, 64, 14)
 TEXT = (245, 242, 255)
 MUTED = (168, 156, 204)
 SUB_BG = (18, 14, 30)
@@ -69,7 +70,6 @@ def draw_subtitle_dock(draw: ImageDraw.ImageDraw, subtitle: str, scene_tag: str,
     dock_y0 = 900
     draw.rectangle((0, dock_y0, WIDTH, HEIGHT), fill=SUB_BG)
     draw.line((0, dock_y0, WIDTH, dock_y0), fill=BORDER, width=2)
-    # Subtle progress bar along top of subtitle dock
     draw.rectangle((0, dock_y0, int(WIDTH * max(0.02, min(1.0, progress))), dock_y0 + 4), fill=PURPLE)
 
     f_tag = font(17, bold=True)
@@ -87,11 +87,10 @@ def render_title_slide(subtitle: str, progress: float) -> Image.Image:
     im = Image.new("RGB", (WIDTH, HEIGHT), BG)
     draw = ImageDraw.Draw(im)
 
-    # Top accent pill
-    draw.rounded_rectangle((84, 72, 548, 118), radius=23, fill=(45, 31, 92), outline=PURPLE, width=2)
+    draw.rounded_rectangle((84, 72, 560, 118), radius=23, fill=(45, 31, 92), outline=PURPLE, width=2)
     draw.text((112, 82), "SENTRY AGENT TRACING CHALLENGE 2026", font=font(20, bold=True), fill=PURPLE_LT)
 
-    draw.text((84, 152), "sentry-smolagents", font=font(78, bold=True), fill=TEXT)
+    draw.text((84, 152), "sentry-smolagents  v0.2.0", font=font(76, bold=True), fill=TEXT)
     draw.text(
         (84, 248),
         "First-Class Sentry AI Agent Tracing for Hugging Face smolagents —",
@@ -100,16 +99,30 @@ def render_title_slide(subtitle: str, progress: float) -> Image.Image:
     )
     draw.text(
         (84, 294),
-        "Putting the '30% Fewer Tokens' Claim on Trial Across 109 Live-API Turns",
+        'Putting the "30% Fewer Steps" Claim on Trial Across 133 Live-API Runs',
         font=font(34, bold=True),
         fill=PURPLE_LT,
     )
 
-    # 3-level architecture cards
     cards = [
-        ("1. SmolagentsIntegration", "sentry-sdk 3.1.0 + smolagents 1.26.0", "3-level nested spans:\ninvoke_agent -> chat + python_interpreter -> tools\nZero duplicate gen_ai.chat spans", PURPLE),
-        ("2. Zero-Mock Benchmark", "3 Groq Models · 5 Live APIs", "openai/gpt-oss-120b, qwen3.8-27b, gpt-oss-20b\nPyPI, npm, Open-Meteo, HN Firebase, Messy CSV\nDeterministic ground-truth evaluator", AMBER),
-        ("3. Trace-Driven V2 Fixes", "Matched-Pair: 28.6% -> 82.1%", "PyPI payload -97.3% (5 APIs -87.0%)\n4 of 5 root causes eliminated (-100%)\nSentry Spans Metric Monitor + FastAPI Demo", EMERALD),
+        (
+            "1. SmolagentsIntegration",
+            "sentry-sdk>=3.1.0,<4.0.0",
+            "3-level nested gen_ai.* spans:\ninvoke_agent -> chat + python_interpreter -> tools\nZero duplicate gen_ai.chat spans",
+            PURPLE,
+        ),
+        (
+            "2. Zero-Mock Benchmark",
+            "133 Clean Runs · 3 Models · 5 APIs",
+            "77 V1 + 56 V2 turns (44 exact matched pairs)\n24 controlled same-model V2 Code vs Tool pairs\nDeterministic ground-truth evaluator",
+            AMBER,
+        ),
+        (
+            "3. Trace-Driven V2 Impact",
+            "44 Matched Pairs: 22.7% -> 77.3%",
+            "Wasted Tokens: 62.6% -> 18.3% (-60.9% tok/PASS)\nEst. Cost/PASS: -55.8% ($78.47 -> $34.66 / 10K)\nSteps claim: 120b p=0.001 vs Qwen reversal",
+            EMERALD,
+        ),
     ]
     cw = 556
     ch = 330
@@ -123,11 +136,15 @@ def render_title_slide(subtitle: str, progress: float) -> Image.Image:
         draw.text((x0 + 28, y0 + 76), csub, font=font(20, bold=True), fill=accent)
         yy = y0 + 128
         for ln in cbody.split("\n"):
-            draw.text((x0 + 28, yy), ln, font=font(22), fill=MUTED)
+            draw.text((x0 + 28, yy), ln, font=font(21), fill=MUTED)
             yy += 42
 
-    # Footer badge row
-    draw.text((84, 796), "MIT Open Source  ·  22/22 pytest passing  ·  100% Real Sentry Traces", font=font(24, bold=True), fill=EMERALD)
+    draw.text(
+        (84, 796),
+        "MIT Open Source  ·  Tag v0.2.0  ·  22/22 pytest passing offline  ·  100% Real Sentry Traces",
+        font=font(24, bold=True),
+        fill=EMERALD,
+    )
     draw_subtitle_dock(draw, subtitle, "SCENE 1 / 5 · THE GAP & ARCHITECTURE", progress)
     return im
 
@@ -144,13 +161,11 @@ def render_screenshot_slide(
     im = Image.new("RGB", (WIDTH, HEIGHT), BG)
     draw = ImageDraw.Draw(im)
 
-    # Top bar (0..74)
     draw.rectangle((0, 0, WIDTH, 74), fill=(18, 14, 30))
     draw.line((0, 74, WIDTH, 74), fill=BORDER, width=2)
     draw.rounded_rectangle((36, 16, 44, 58), radius=4, fill=PURPLE)
-    draw.text((60, 20), header_title, font=font(28, bold=True), fill=TEXT)
+    draw.text((60, 20), header_title, font=font(27, bold=True), fill=TEXT)
 
-    # Right pill badge
     f_b = font(19, bold=True)
     bbox = draw.textbbox((0, 0), header_badge, font=f_b)
     bw = (bbox[2] - bbox[0]) + 30
@@ -158,7 +173,6 @@ def render_screenshot_slide(
     draw.rounded_rectangle((bx0, 17, bx0 + bw, 57), radius=10, fill=badge_color)
     draw.text((bx0 + 15, 25), header_badge, font=f_b, fill=TEXT)
 
-    # Main single-screen image stage (y: 84..892, max_w: 1860, max_h: 808)
     stage_x0, stage_y0 = 30, 84
     stage_w, stage_h = WIDTH - 60, 808
     src = Image.open(img_path).convert("RGB")
@@ -191,13 +205,11 @@ def render_video_frame_bg(
     im = Image.new("RGB", (WIDTH, HEIGHT), BG)
     draw = ImageDraw.Draw(im)
 
-    # Top bar (0..74)
     draw.rectangle((0, 0, WIDTH, 74), fill=(18, 14, 30))
     draw.line((0, 74, WIDTH, 74), fill=BORDER, width=2)
     draw.rounded_rectangle((36, 16, 44, 58), radius=4, fill=PURPLE)
-    draw.text((60, 20), header_title, font=font(28, bold=True), fill=TEXT)
+    draw.text((60, 20), header_title, font=font(27, bold=True), fill=TEXT)
 
-    # Right pill badge
     f_b = font(19, bold=True)
     bbox = draw.textbbox((0, 0), header_badge, font=f_b)
     bw = (bbox[2] - bbox[0]) + 30
@@ -219,57 +231,68 @@ def render_verdict_end_slide(subtitle: str, progress: float) -> Image.Image:
     im = Image.new("RGB", (WIDTH, HEIGHT), BG)
     draw = ImageDraw.Draw(im)
 
-    draw.rounded_rectangle((84, 62, 620, 108), radius=23, fill=EMERALD_BG, outline=EMERALD, width=2)
-    draw.text((112, 72), "VERDICT · '30% FEWER TOKENS' ON TRIAL", font=font(20, bold=True), fill=(209, 250, 229))
+    draw.rounded_rectangle((84, 58, 660, 104), radius=23, fill=EMERALD_BG, outline=EMERALD, width=2)
+    draw.text((112, 68), 'VERDICT · "30% FEWER STEPS" ON TRIAL (V2.2)', font=font(20, bold=True), fill=(209, 250, 229))
 
-    draw.text((84, 134), "Real Sentry Results: v1.0-baseline  ->  v2.0-optimized", font=font(48, bold=True), fill=TEXT)
+    draw.text((84, 128), "133 Real Sentry Runs: v1.0-baseline  ->  v2.0-optimized", font=font(46, bold=True), fill=TEXT)
 
-    # Left: Metrics table card
-    lx0, ly0, lw, lh = 84, 226, 980, 640
+    # Left: Metrics table card (44 Exact Matched Pairs + Cost)
+    lx0, ly0, lw, lh = 84, 218, 980, 648
     draw.rounded_rectangle((lx0, ly0, lx0 + lw, ly0 + lh), radius=18, fill=CARD, outline=BORDER, width=2)
-    draw.text((lx0 + 32, ly0 + 28), "Matched-Pair Improvements (28 Exact Pairs)", font=font(28, bold=True), fill=PURPLE_LT)
+    draw.text((lx0 + 32, ly0 + 26), "44 Exact Matched Pairs & Estimated Cost Efficiency", font=font(27, bold=True), fill=PURPLE_LT)
 
     rows = [
-        ("Matched-Pair Pass Rate", "28.6% (8/28)", "82.1% (23/28)", "+53.5 pp", EMERALD),
-        ("gpt-oss-120b CodeAgent", "50.0% · 9,447 tok", "85.7% · 7,107 tok", "-24.8% tok / -38.5% P50", EMERALD),
-        ("qwen3.8-27b CodeAgent", "10.0% (9 OTPM err)", "90.0% (0 err)", "+80.0 pp", EMERALD),
-        ("gpt-oss-20b Adaptive", "0.0% (HTTP 400/413)", "100.0% (4/4 PASS)", "Rescued 0% -> 100%", EMERALD),
-        ("HTTP 429 / 413 / 400 Choice", "44 crashes in V1", "0 crashes in V2", "-100.0%", EMERALD),
-        ("External API Payload (5 APIs)", "18,117 B raw", "2,369 B projected", "-87.0% (PyPI -97.3%)", EMERALD),
+        ("Matched-Pair Pass Rate (44 pairs)", "22.7% (10/44)", "77.3% (34/44)", "+54.6 pp", EMERALD),
+        ("All Clean Turns Pass Rate (77->56)", "22.1% (17/77)", "75.0% (42/56)", "+52.9 pp", EMERALD),
+        ("Wasted Tokens Share (44 pairs)", "62.6% wasted", "18.3% wasted", "-44.3 pp", EMERALD),
+        ("Tokens / Passing Task (44 pairs)", "23,529 tok", "9,189 tok", "-60.9%", EMERALD),
+        ("Est. Cost / 10K Passes (44 pairs)", "$78.47", "$34.66", "-55.8%", EMERALD),
+        ("API/Protocol Crashes & Max Steps", "45/77 (58.4%)", "0/56 (0.0%)", "-100.0%", EMERALD),
     ]
-    ry = ly0 + 96
+    ry = ly0 + 92
     for label, v1s, v2s, delta, col in rows:
         draw.line((lx0 + 28, ry - 12, lx0 + lw - 28, ry - 12), fill=(46, 36, 76), width=1)
         draw.text((lx0 + 32, ry), label, font=font(22, bold=True), fill=TEXT)
         draw.text((lx0 + 32, ry + 34), f"V1: {v1s}   ->   V2: {v2s}", font=font(20, mono=True), fill=MUTED)
-        draw.text((lx0 + 685, ry + 14), delta, font=font(22, bold=True), fill=col)
-        ry += 86
+        draw.text((lx0 + 755, ry + 14), delta, font=font(23, bold=True), fill=col)
+        ry += 88
 
-    # Right: Verdict & Repo card
-    rx0, ry0, rw, rh = 1096, 226, 740, 640
+    # Right: Controlled Same-Model Verdict card (24 Pairs)
+    rx0, ry0, rw, rh = 1096, 218, 740, 648
     draw.rounded_rectangle((rx0, ry0, rx0 + rw, ry0 + rh), radius=18, fill=CARD, outline=BORDER, width=2)
-    draw.text((rx0 + 32, ry0 + 28), "The '30% Fewer Tokens' Verdict", font=font(28, bold=True), fill=PURPLE_LT)
+    draw.text((rx0 + 32, ry0 + 26), '24 Same-Model Pairs: "30% Fewer Steps"', font=font(27, bold=True), fill=PURPLE_LT)
 
     verdicts = [
-        ("Multi-Item Aggregation (B01-B06)", "CONFIRMED (~30-52% fewer tokens, 2-3x fewer steps).", EMERALD),
-        ("Simple 1-Tool Lookups (A01-A06)", "BREAK-EVEN (~4,515 vs 4,543 tok). ToolCalling is simpler.", AMBER),
-        ("Small Models (openai/gpt-oss-20b)", "REVERSES (CodeAgent 0%). AdaptiveRouter rescues to 100%.", ROSE),
+        (
+            "Sequential Caller · gpt-oss-120b (n=14)",
+            "CONFIRMED: -56.1% steps (p=0.001), -29.4% tokens, 85.7% vs 42.9% pass ($23.20 vs $60.12 / 10K).",
+            EMERALD,
+        ),
+        (
+            "Parallel Caller · qwen3.8-27b (n=10)",
+            "REVERSED: +5.0% steps (p=1.0), ToolCalling uses -18.9% tokens (p=0.0215) via 4x fan-out & 2.6x less output.",
+            AMBER,
+        ),
+        (
+            "Small Model Routing · gpt-oss-20b (n=4)",
+            "CodeAgent 0/4 (tool_choice error) -> AdaptiveRouter rescues completion to 4/4 (100%).",
+            ROSE,
+        ),
     ]
-    vy = ry0 + 96
+    vy = ry0 + 92
     for vhead, vbody, vcol in verdicts:
-        draw.rounded_rectangle((rx0 + 32, vy + 4, rx0 + 44, vy + 82), radius=5, fill=vcol)
-        draw.text((rx0 + 62, vy), vhead, font=font(23, bold=True), fill=TEXT)
-        lines = wrap_text(draw, vbody, font(20), rw - 104)
-        yy = vy + 36
+        draw.rounded_rectangle((rx0 + 32, vy + 4, rx0 + 44, vy + 94), radius=5, fill=vcol)
+        draw.text((rx0 + 62, vy), vhead, font=font(22, bold=True), fill=TEXT)
+        lines = wrap_text(draw, vbody, font(19), rw - 104)
+        yy = vy + 34
         for ln in lines:
-            draw.text((rx0 + 62, yy), ln, font=font(20), fill=MUTED)
-            yy += 28
-        vy += 126
+            draw.text((rx0 + 62, yy), ln, font=font(19), fill=MUTED)
+            yy += 26
+        vy += 130
 
-    # Bottom callout box inside right card
-    draw.rounded_rectangle((rx0 + 32, ry0 + 492, rx0 + rw - 32, ry0 + 608), radius=14, fill=(38, 28, 74), outline=PURPLE, width=2)
-    draw.text((rx0 + 54, ry0 + 510), "sentry-smolagents  ·  MIT License", font=font(25, bold=True), fill=TEXT)
-    draw.text((rx0 + 54, ry0 + 552), "22/22 pytest passing  ·  Open-Source Integration & Demo", font=font(20), fill=PURPLE_LT)
+    draw.rounded_rectangle((rx0 + 32, ry0 + 506, rx0 + rw - 32, ry0 + 620), radius=14, fill=(38, 28, 74), outline=PURPLE, width=2)
+    draw.text((rx0 + 54, ry0 + 522), "github.com/diepr33r/sentry-smolagents", font=font(24, bold=True), fill=TEXT)
+    draw.text((rx0 + 54, ry0 + 564), "Tag v0.2.0  ·  MIT License  ·  22/22 pytest passing", font=font(20), fill=PURPLE_LT)
 
     draw_subtitle_dock(draw, subtitle, "SCENE 5 / 5 · VERDICT & OPEN SOURCE", progress)
     return im
@@ -294,21 +317,21 @@ BEATS: list[Beat] = [
         beat_id="01_intro",
         scene_tag="SCENE 1 / 5 · THE GAP & ARCHITECTURE",
         narration=(
-            "Hugging Face smolagents claims CodeAgent uses thirty percent fewer tokens than JSON tool calling. "
-            "Because sentry-sdk had no native smolagents integration, I built sentry-smolagents — emitting full three-level nested spans with zero duplicate chat calls — "
-            "and benchmarked three open-weight Groq models on five live, zero-mock APIs."
+            "Hugging Face smolagents claims CodeAgent needs 30 percent fewer steps than tool calling. "
+            "Since sentry-sdk lacked native support, I built sentry-smolagents v0.2.0 with three-level nested gen_ai spans "
+            "and ran 133 clean live-API turns across three Groq models."
         ),
-        subtitle="Built sentry-smolagents (3-level nested gen_ai.* spans, zero duplicate gen_ai.chat) and benchmarked 3 Groq models on 5 live APIs.",
+        subtitle='Built sentry-smolagents v0.2.0 (3-level nested gen_ai.* spans, 0 duplicate chat) & ran 133 clean live-API turns on 3 Groq models.',
         kind="title",
     ),
     Beat(
         beat_id="02_overview",
-        scene_tag="SCENE 2 / 5 · SENTRY AI AGENTS DASHBOARDS",
+        scene_tag="SCENE 2 / 5 · SENTRY AI AGENTS TELEMETRY",
         narration=(
-            "Sentry's AI Agents Overview immediately revealed latency, token volume, and cost across every run — "
-            "tracking 317 LLM calls, 746,400 total tokens, and 432 tool calls live."
+            "Sentry's AI Agents Overview tracked latency, tokens, and modeled cost live — "
+            "capturing 317 LLM calls, 746,400 tokens, and 432 tool calls."
         ),
-        subtitle="Sentry AI Agents Overview: 317 LLM calls, 746,400 tokens, and 432 tool calls traced live across 3 open-weight models.",
+        subtitle="Sentry AI Agents Overview: 317 LLM calls, 746,400 tokens, 432 tool calls, and $0.263 Sentry-estimated cost traced live.",
         kind="screenshot",
         img_name="01_sentry_ai_agents_overview.png",
         header_title="Sentry AI Agents Overview · Live Production Telemetry",
@@ -316,25 +339,11 @@ BEATS: list[Beat] = [
         badge_color=PURPLE,
     ),
     Beat(
-        beat_id="03_models",
-        scene_tag="SCENE 2 / 5 · MODEL COST, CACHED & REASONING TOKENS",
-        narration=(
-            "Model Details separated cached inputs and reasoning tokens across gpt-oss-120b, qwen 3.8 27b, and gpt-oss-20b, "
-            "exposing why baseline runs burned budget even when failing."
-        ),
-        subtitle="Model Details breaks down Estimated Cost ($0.263), Cached Input Tokens (150K), and Reasoning Tokens across all 3 models.",
-        kind="screenshot",
-        img_name="02_sentry_models_details.png",
-        header_title="Sentry AI Agents Model Details · Cost & Token Breakdown",
-        header_badge="$0.263 COST · 150K CACHED",
-        badge_color=PURPLE,
-    ),
-    Beat(
-        beat_id="04_waterfall_b01",
+        beat_id="03_waterfall_b01",
         scene_tag="SCENE 2 / 5 · 3-LEVEL NESTED CODEAGENT WATERFALL",
         narration=(
-            "On task B01, Sentry's nested waterfall shows CodeAgent's superpower: "
-            "five live PyPI calls executed inside one python_interpreter span — finishing in one step, 15.4 seconds, and 3,197 tokens."
+            "On task B01, Sentry's nested waterfall shows CodeAgent executing five live PyPI calls "
+            "inside one python_interpreter span — passing in one step and 3,197 tokens."
         ),
         subtitle="Task B01 (fe91c620): 1 step, 5 nested PyPI API calls inside python_interpreter, 3,197 tokens, 15.42s — PASS.",
         kind="screenshot",
@@ -344,13 +353,13 @@ BEATS: list[Beat] = [
         badge_color=EMERALD_BG,
     ),
     Beat(
-        beat_id="05a_v1_c02_spiral",
+        beat_id="04_v1_c02_spiral",
         scene_tag="SCENE 3 / 5 · WHAT WENT WRONG — RETRY SPIRAL",
         narration=(
-            "Yet 65 percent of v1.0-baseline runs crashed. Sentry pinpointed five root causes — "
-            "starting with 30,000-token retry spirals like C02 here, burning six steps over 97 seconds on parse errors."
+            "Yet 65 percent of v1.0-baseline turns crashed, wasting 55 percent of all tokens. "
+            "Sentry exposed agent bugs like C02 burning 30,232 tokens across six parse-retry steps."
         ),
-        subtitle="V1 Root Cause #1: Task C02 burned 30,232 tokens across 6 steps (97.8s) fighting AgentParsingError retries.",
+        subtitle="V1 Agent Bug: Task C02 burned 30,232 tokens over 6 steps (97.8s) fighting AgentParsingError retries.",
         kind="screenshot",
         img_name="raw/05a_trace_c02_v1.png",
         header_title="v1.0-baseline Failure · Task C02 Retry Spiral (30,232 Tokens)",
@@ -358,13 +367,13 @@ BEATS: list[Beat] = [
         badge_color=ROSE_BG,
     ),
     Beat(
-        beat_id="05b_v1_b01_413",
+        beat_id="05_v1_b01_413",
         scene_tag="SCENE 3 / 5 · WHAT WENT WRONG — HTTP 413 PAYLOAD BLOAT",
         narration=(
-            "Meanwhile, ToolCallingAgent on B01 stuffed 7.6 kilobytes of raw PyPI JSON per package into chat history — "
-            "exploding past 16,000 tokens and crashing with HTTP 413 Request Too Large."
+            "Meanwhile, ToolCallingAgent stuffed 7.6 kilobytes of raw PyPI JSON per package into chat history — "
+            "crashing with HTTP 413 after 16,071 tokens."
         ),
-        subtitle="V1 Root Cause #2: Raw 7.6 KB PyPI payloads blew past Groq's 8K TPM ceiling -> HTTP 413 crash at 16,071 tokens.",
+        subtitle="V1 Agent Bug: Raw 7.6 KB PyPI payloads blew past Groq's 8K TPM ceiling -> HTTP 413 crash at 16,071 tokens.",
         kind="screenshot",
         img_name="raw/05b_trace_b01_20b_v1.png",
         header_title="v1.0-baseline Failure · Task B01 HTTP 413 Payload Bloat",
@@ -372,24 +381,10 @@ BEATS: list[Beat] = [
         badge_color=ROSE_BG,
     ),
     Beat(
-        beat_id="06_issue_and_monitor",
-        scene_tag="SCENE 3 / 5 · SENTRY ISSUES & SPANS METRIC MONITOR",
-        narration=(
-            "Sandbox errors linked directly to Issue SENTRY-SMOLAGENTS-3, "
-            "and I added a Sentry Spans Metric Monitor that fired and auto-resolved incident SENTRY-SMOLAGENTS-N via email alert."
-        ),
-        subtitle="Sentry Spans Metric Monitor ('Smolagents AI Token & Retry Guard'): Medium > 6,000 · High > 10,000 · Auto-resolved in 29m.",
-        kind="screenshot",
-        img_name="09_sentry_alert_monitor.png",
-        header_title="Production Guardrail · Sentry Spans Metric Monitor (11258536)",
-        header_badge="MEDIUM >6K · HIGH >10K",
-        badge_color=ROSE_BG,
-    ),
-    Beat(
-        beat_id="07a_a03_before",
+        beat_id="06_a03_before",
         scene_tag="SCENE 4 / 5 · BEFORE (v1.0-baseline) — TASK A03",
         narration=(
-            "Look at Task A03 before our V2 fixes: seven repetitive steps, 26 spans, 20,476 tokens, and over two minutes — ending in Max Steps failure."
+            "Before our V2 fixes, Task A03 burned seven steps, 20,476 tokens, and two minutes before failing at Max Steps."
         ),
         subtitle="BEFORE (v1.0-baseline · Trace 8b598cba): 7 steps, 26 spans, 20,476 tokens, 126.7s -> MAX STEPS FAIL.",
         kind="screenshot",
@@ -399,13 +394,13 @@ BEATS: list[Beat] = [
         badge_color=ROSE_BG,
     ),
     Beat(
-        beat_id="07b_a03_after",
+        beat_id="07_a03_after",
         scene_tag="SCENE 4 / 5 · AFTER (v2.0-optimized) — TASK A03",
         narration=(
-            "Now look at the exact same task in v2.0-optimized — with 97.3 percent PyPI payload projection, an 800-token Qwen budget, and tool_choice auto guard: "
-            "one step, 2,994 tokens, and 12.7 seconds passing — cutting tokens by 85 percent and latency by 90 percent."
+            "In v2.0-optimized — with 97.3 percent payload trimming, an 800-token Qwen cap, and tool_choice auto fallback — "
+            "A03 passed in one step and 2,994 tokens, eliminating all API crashes."
         ),
-        subtitle="AFTER (v2.0-optimized · Trace 46e81967): 1 step, 10 spans, 2,994 tokens (-85.4%), 12.7s (-90.0%) -> PASS.",
+        subtitle="AFTER (v2.0-optimized · Trace 46e81967): 1 step, 2,994 tok (-85.4%), 12.7s (-90.0%) -> PASS · All 3 API crash classes = 0/56.",
         kind="screenshot",
         img_name="raw/07b_trace_a03_v2.png",
         header_title="AFTER (v2.0-optimized) · Task A03 Single-Step Pass",
@@ -413,13 +408,55 @@ BEATS: list[Beat] = [
         badge_color=EMERALD_BG,
     ),
     Beat(
-        beat_id="08_conversations",
-        scene_tag="SCENE 4 / 5 · MULTI-TURN CONVERSATIONS IN SENTRY",
+        beat_id="08_monitor",
+        scene_tag="SCENE 4 / 5 · PRODUCTION GUARDRAIL — SENTRY SPANS MONITOR",
         narration=(
-            "Using gen_ai.conversation.id, Sentry Conversations groups multi-turn memory workflows cleanly — "
-            "here showing all three turns of D02 in one unified timeline with 3 out of 3 passes."
+            "A 5-minute aggregate token-burst monitor in Sentry alerts above 6,000 and 10,000 tokens — "
+            "and auto-resolved incidents N and Q via email."
         ),
-        subtitle="Sentry Conversations (v1.0-baseline-D02-code-52036799): 3 turns unified — 7 LLM calls, 34K tokens, $0.0152, 3/3 PASS.",
+        subtitle="Sentry Spans Monitor (11258536): 5-min aggregate token-burst alarm (Medium >6K, High >10K) · Auto-resolved incidents N & Q.",
+        kind="screenshot",
+        img_name="09_sentry_alert_monitor.png",
+        header_title="Production Guardrail · 5-Min Aggregate Token-Burst Monitor",
+        header_badge="MEDIUM >6K · HIGH >10K",
+        badge_color=ROSE_BG,
+    ),
+    Beat(
+        beat_id="09_reversal_120b_seq",
+        scene_tag='SCENE 4 / 5 · "30% FEWER STEPS" ON TRIAL — SEQUENTIAL 120B',
+        narration=(
+            "Across 24 controlled same-model V2 pairs on gpt-oss-120b, ToolCallingAgent walks a 5-step sequential staircase "
+            "with a 16-second retry backoff visible in Sentry — so CodeAgent wins by 56 percent fewer steps, p equals 0.001."
+        ),
+        subtitle="gpt-oss-120b B05 (28caf626): 5 sequential steps, 14,201 tok, ~16s retry backoff -> CodeAgent wins -56.1% steps (p=0.001).",
+        kind="screenshot",
+        img_name="raw/12a_trace_120b_b05_tool.png",
+        header_title='Same-Model V2 Trial · gpt-oss-120b Sequential Staircase (B05)',
+        header_badge="CODEAGENT: -56.1% STEPS · p=0.001",
+        badge_color=AMBER_BG,
+    ),
+    Beat(
+        beat_id="10_reversal_qwen_par",
+        scene_tag='SCENE 4 / 5 · "30% FEWER STEPS" REVERSES — PARALLEL QWEN 3.8',
+        narration=(
+            "On qwen 3.8 27b, Sentry shows four parallel PyPI calls in Step 1, finishing in 2.83 seconds. "
+            "With 2.5x tool fan-out and 2.6x less output, ToolCallingAgent beats CodeAgent by 18.9 percent fewer tokens, p equals 0.0215."
+        ),
+        subtitle="qwen3.8-27b B02 (b69c0550): 4 concurrent PyPI tools in Step 1 (2.83s, 6,139 tok) -> ToolCalling beats CodeAgent (p=0.0215).",
+        kind="screenshot",
+        img_name="raw/12b_trace_qwen_b02_parallel.png",
+        header_title="Same-Model V2 Reversal · qwen3.8-27b 4-Way Parallel Fan-Out",
+        header_badge="4 PARALLEL TOOLS · 2.83s · p=0.0215",
+        badge_color=EMERALD_BG,
+    ),
+    Beat(
+        beat_id="11_conversations",
+        scene_tag="SCENE 5 / 5 · BONUS — MULTI-TURN CONVERSATIONS",
+        narration=(
+            "Binding gen_ai.conversation.id groups multi-turn memory inside Sentry Conversations — "
+            "unifying all three passing turns of thread D02."
+        ),
+        subtitle="Sentry Conversations (v1.0-baseline-D02-code-52036799): 3 turns unified — 7 LLM calls, 34K tokens, 3/3 PASS.",
         kind="screenshot",
         img_name="08_sentry_conversations_d02.png",
         header_title="Bonus · Multi-Turn Sentry Conversations Timeline (D02 · 3/3 PASS)",
@@ -427,12 +464,11 @@ BEATS: list[Beat] = [
         badge_color=PURPLE,
     ),
     Beat(
-        beat_id="09a_web_playground",
+        beat_id="12_live_workbench",
         scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO — REAL EXECUTION",
         narration=(
-            "Watch the FastAPI workbench run Task B01 live right now — AdaptiveRouter selects CodeAgent V2, "
-            "calls all five live PyPI endpoints, returns Pass in seconds, and surfaces a real one-click Sentry Trace ID "
-            "right beside our live Benchmark Analytics."
+            "Watch the FastAPI workbench run Task B01 live: AdaptiveRouter picks CodeAgent V2, "
+            "queries five live PyPI endpoints, passes in seconds, and returns a clickable Sentry Trace ID."
         ),
         subtitle="LIVE DEMO · Running Task B01 real-time -> AdaptiveRouter (CodeAgent V2) -> 5 live PyPI calls -> Pass + Sentry Trace ID.",
         kind="video_clip",
@@ -442,46 +478,74 @@ BEATS: list[Beat] = [
         badge_color=EMERALD_BG,
     ),
     Beat(
-        beat_id="09b_web_analytics",
+        beat_id="13_web_analytics",
         scene_tag="SCENE 5 / 5 · LIVE FASTAPI WEB DEMO — ANALYTICS",
         narration=(
-            "The Benchmark Analytics tab reads live CSV checkpoints directly — "
-            "visualizing the pass rate jump from 22.1 percent in V1 to 84.4 percent in V2."
+            "Tab 2 reads our real JSONL checkpoints directly — charting all 133 clean turns from 22.1 percent pass in V1 to 75.0 percent in V2."
         ),
-        subtitle="FastAPI Web Demo · Tab 2: Live Benchmark Analytics reading real CSV/JSONL checkpoints (22.1% -> 84.4% overall).",
+        subtitle="FastAPI Web Demo · Tab 2: Benchmark Analytics reading real checkpoints — 22.1% (17/77) -> 75.0% (42/56, +52.9pp).",
         kind="screenshot",
         img_name="raw/10b_web_analytics.png",
         header_title="Interactive FastAPI Web Demo · Tab 2: Benchmark Analytics",
-        header_badge="22.1% -> 84.4% PASS (+62.3pp)",
+        header_badge="22.1% -> 75.0% PASS (+52.9pp)",
         badge_color=EMERALD_BG,
     ),
     Beat(
-        beat_id="10_verdict",
+        beat_id="14_verdict",
         scene_tag="SCENE 5 / 5 · VERDICT & OPEN SOURCE",
         narration=(
-            "The verdict: 30 percent fewer tokens holds on multi-item aggregation, breaks even on simple lookups, "
-            "and reverses on small 20-billion models where AdaptiveRouter rescued pass rate from zero to 100 percent. "
-            "All code and 22 passing tests are MIT open source. Thanks for watching!"
+            "Across 44 matched pairs, V2 lifted pass rate to 77.3 percent, cut wasted tokens to 18.3 percent, and reduced estimated cost per pass by 55.8 percent. "
+            "The 30 percent fewer steps claim holds on sequential 120b, but reverses on parallel Qwen 3.8. "
+            "sentry-smolagents v0.2.0 is MIT open source on GitHub."
         ),
-        subtitle="Matched-Pair: 28.6% -> 82.1% (+53.5pp) · 4/5 root causes -> 0 · MIT Open Source · 22/22 pytest passing.",
+        subtitle="44 Matched Pairs: 22.7% -> 77.3% · Wasted 62.6% -> 18.3% · Est. $/PASS -55.8% · github.com/diepr33r/sentry-smolagents (v0.2.0).",
         kind="verdict",
     ),
 ]
 
 
-async def synthesize_voice(text: str, out_mp3: Path, retries: int = 3) -> None:
+async def synthesize_voice(text: str, out_mp3: Path, retries: int = 8) -> None:
+    import hashlib
+    cache_dir = Path(tempfile.gettempdir()) / "sentry_tts_cache_v22"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(f"{VOICE}|{VOICE_RATE}|{text}".encode("utf-8")).hexdigest()[:16]
+    cached = cache_dir / f"{key}.mp3"
+    if cached.exists() and cached.stat().st_size > 1000:
+        out_mp3.write_bytes(cached.read_bytes())
+        return
+
     last_exc: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
-            comm = edge_tts.Communicate(text, voice=VOICE, rate=VOICE_RATE)
-            await comm.save(str(out_mp3))
-            return
+            comm = edge_tts.Communicate(
+                text,
+                voice=VOICE,
+                rate=VOICE_RATE,
+                connect_timeout=8,
+                receive_timeout=10,
+            )
+            await asyncio.wait_for(comm.save(str(out_mp3)), timeout=15.0)
+            if out_mp3.exists() and out_mp3.stat().st_size > 1000:
+                cached.write_bytes(out_mp3.read_bytes())
+                return
         except Exception as exc:
             last_exc = exc
             if attempt < retries:
-                await asyncio.sleep(2.0 * attempt)
+                await asyncio.sleep(1.0 + 0.5 * attempt)
     if last_exc is not None:
         raise last_exc
+
+
+async def synthesize_all_beats(beats: list[Beat], tmp_dir: Path) -> None:
+    sem = asyncio.Semaphore(3)
+
+    async def _one(b: Beat) -> None:
+        async with sem:
+            out_p = tmp_dir / f"{b.beat_id}.mp3"
+            await synthesize_voice(b.narration, out_p)
+            print(f"[TTS OK] {b.beat_id} ({out_p.stat().st_size:,} B)", flush=True)
+
+    await asyncio.gather(*(_one(b) for b in beats))
 
 
 def probe_duration(ffmpeg_exe: str, media_path: Path) -> float:
@@ -498,14 +562,19 @@ def probe_duration(ffmpeg_exe: str, media_path: Path) -> float:
     return h * 3600 + m * 60 + s
 
 
-def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
+def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int, float]:
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    live_start_sec = 0.0
 
     with tempfile.TemporaryDirectory(prefix="sentry_demo_vid_") as tmp:
         tmp_dir = Path(tmp)
         segment_paths: list[Path] = []
         total_beats = len(BEATS)
+        elapsed = 0.0
+
+        print("Synthesizing narration audio concurrently (3 workers)...", flush=True)
+        asyncio.run(synthesize_all_beats(BEATS, tmp_dir))
 
         for idx, beat in enumerate(BEATS):
             progress = (idx + 1) / total_beats
@@ -513,11 +582,11 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
             audio_mp3 = tmp_dir / f"{beat.beat_id}.mp3"
             seg_mp4 = tmp_dir / f"{beat.beat_id}.mp4"
 
-            asyncio.run(synthesize_voice(beat.narration, audio_mp3))
             audio_dur = probe_duration(ffmpeg, audio_mp3)
-            seg_dur = audio_dur + 0.55  # brief breathing pause between slides
+            seg_dur = audio_dur + 0.40
 
             if beat.kind == "video_clip":
+                live_start_sec = elapsed
                 clip_file = Path(beat.clip_path)
                 if not clip_file.exists():
                     raise FileNotFoundError(f"Missing live video clip for beat {beat.beat_id}: {clip_file}")
@@ -549,7 +618,7 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
                     "-filter_complex", fc,
                     "-map", "[vout]",
                     "-map", "2:a",
-                    "-af", "apad=pad_dur=0.55",
+                    "-af", "apad=pad_dur=0.40",
                     "-t", f"{seg_dur:.3f}",
                     "-c:v", "libx264",
                     "-profile:v", "high",
@@ -580,7 +649,6 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
                     )
                 im.save(slide_png, format="PNG")
 
-                # Pixel-locked native 1920x1080 (zero zoompan jitter, zero double-resampling blur)
                 vf = (
                     f"fade=t=in:st=0:d=0.30,"
                     f"fade=t=out:st={max(0.35, seg_dur - 0.30):.2f}:d=0.30"
@@ -593,7 +661,7 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
                     "-i", str(slide_png),
                     "-i", str(audio_mp3),
                     "-vf", vf,
-                    "-af", "apad=pad_dur=0.55",
+                    "-af", "apad=pad_dur=0.40",
                     "-t", f"{seg_dur:.3f}",
                     "-c:v", "libx264",
                     "-profile:v", "high",
@@ -610,9 +678,9 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
                 ]
             subprocess.run(cmd, check=True, capture_output=True)
             segment_paths.append(seg_mp4)
-            print(f"[BEAT {idx + 1}/{total_beats}] {beat.beat_id} -> {seg_dur:.2f}s")
+            print(f"[BEAT {idx + 1:02d}/{total_beats}] {beat.beat_id:24s} start={elapsed:6.2f}s dur={seg_dur:5.2f}s", flush=True)
+            elapsed += seg_dur
 
-        # Concatenate all segments cleanly
         concat_list = tmp_dir / "concat.txt"
         concat_list.write_text(
             "\n".join(f"file '{p.as_posix()}'" for p in segment_paths) + "\n",
@@ -635,8 +703,9 @@ def build_video(screenshots_dir: Path, out_mp4: Path) -> tuple[float, int]:
 
     final_dur = probe_duration(ffmpeg, out_mp4)
     size_bytes = out_mp4.stat().st_size
-    print(f"\nBuilt {out_mp4} -> duration={final_dur:.2f}s, size={size_bytes / (1024 * 1024):.2f} MB")
-    return final_dur, size_bytes
+    print(f"\nLIVE_CLIP_START_SEC={int(round(live_start_sec))}")
+    print(f"Built {out_mp4} -> duration={final_dur:.2f}s, size={size_bytes / (1024 * 1024):.2f} MB")
+    return final_dur, size_bytes, live_start_sec
 
 
 if __name__ == "__main__":

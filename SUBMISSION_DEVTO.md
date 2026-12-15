@@ -12,7 +12,7 @@ tags: devchallenge, sentrychallenge, ai, python
 
 > **Judge Quick-Verify Box:**
 > - **Hero Traces:** Sequential vs Code (`B05` `120b`: `ee769218` 1 step / 3.4K tok vs `28caf626` 5 steps / 14.2K tok) · Parallel Reversal (`B02` `qwen`: `b69c0550` 4 concurrent tools in 2.83s) · V1→V2 Rescue (`A03`: `8b598cba` → `46e81967`, -85.4% tok)
-> - **Jump to Live Demo Run (2:36):** [YouTube Walkthrough @ 2m36s](https://www.youtube.com/watch?v=kYRzI7dv-xM&t=156s)
+> - **Jump to Live Demo Run (2:16):** [YouTube Walkthrough @ 2m16s](https://www.youtube.com/watch?v=Kvhip8Z3GfI&t=136s)
 > - **Zero-Env Local Verification:** `git clone https://github.com/diepr33r/sentry-smolagents` → `pip install -e .` → `pytest -v` (**22/22 pass offline without `.env`**)
 
 ---
@@ -48,7 +48,7 @@ with smolagents_trace_context(conversation_id="demo-session-01"):
 ```
 
 - **GitHub Repository (MIT, `v0.2.0`):** https://github.com/diepr33r/sentry-smolagents
-- **3m20s Demo Video:** https://www.youtube.com/watch?v=kYRzI7dv-xM
+- **2m58s Demo Video:** https://www.youtube.com/watch?v=Kvhip8Z3GfI
 
 ---
 
@@ -231,12 +231,12 @@ Multi-turn sessions bind a shared `gen_ai.conversation.id` via `smolagents_trace
 
 ![Live FastAPI Web Demo UI showing Playground and Benchmark Analytics tabs](docs/screenshots/10_web_demo_ui.png)
 
-{% embed https://www.youtube.com/watch?v=kYRzI7dv-xM %}
+{% embed https://www.youtube.com/watch?v=Kvhip8Z3GfI %}
 
 {% embed https://github.com/diepr33r/sentry-smolagents %}
 
 - **GitHub Repository (MIT, Tag `v0.2.0`):** https://github.com/diepr33r/sentry-smolagents
-- **Demo Video (3m20s, live run @ 2:36):** https://www.youtube.com/watch?v=kYRzI7dv-xM
+- **Demo Video (2m58s, live run @ 2:16):** https://www.youtube.com/watch?v=Kvhip8Z3GfI
 - **Run Locally (Zero `.env` Needed for Tests & Analytics):**
   - **macOS / Linux:** `python3 -m venv .venv && source .venv/bin/activate && pip install -e . && pytest -v && python scripts/run_web_demo.py`
   - **Windows PowerShell:** `python -m venv .venv; .venv\Scripts\python.exe -m pip install -e .; .venv\Scripts\python.exe -m pytest -v; .venv\Scripts\python.exe scripts\run_web_demo.py` → `http://127.0.0.1:8000`.

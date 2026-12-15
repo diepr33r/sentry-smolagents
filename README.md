@@ -18,7 +18,7 @@ Using **133 clean live-API runs** (`77` `v1.0-baseline` + `56` `v2.0-optimized`)
 
 ### Demo Video & Visual Highlights
 
-- **3m20s Walkthrough Video (YouTube):** https://www.youtube.com/watch?v=kYRzI7dv-xM
+- **2m58s Walkthrough Video (YouTube):** https://www.youtube.com/watch?v=Kvhip8Z3GfI
 - **Public Repository:** https://github.com/diepr33r/sentry-smolagents
 
 
