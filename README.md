@@ -2,17 +2,17 @@
 
 **First-class Sentry AI Agent Tracing (`gen_ai.*`) integration, reproducible real-API benchmark harness, trace-driven V2 optimizations, and live FastAPI demo UI for [Hugging Face `smolagents`](https://github.com/huggingface/smolagents).**
 
-Built for the [Sentry Agent Tracing Challenge](https://dev.to/challenges/sentry-2026-12-02) (`sentry-smolagents v0.2.0`, pinned to `sentry-sdk>=3.1.0,<4.0.0` and `smolagents>=1.26.0,<2.0.0`).
+Built for the [Sentry Agent Tracing Challenge](https://dev.to/challenges/sentry-2026-12-02) (`sentry-smolagents v0.2.1`, pinned to `sentry-sdk>=3.1.0,<4.0.0` and `smolagents>=1.26.0,<2.0.0`).
 
 ---
 
 ## Why This Project Exists
 
-Sentry ships official AI Agent Monitoring integrations for OpenAI, Anthropic, LangGraph, Pydantic AI, CrewAI, and Google GenAI — **but had no native integration for Hugging Face `smolagents`**.
+Sentry (`sentry-sdk 3.1.0`) ships native AI Agent Monitoring integrations for LangChain, LangGraph, OpenAI Agents, Pydantic AI, LiteLLM, and Google GenAI — **but had no native integration for Hugging Face `smolagents`** (`HuggingfaceHubIntegration` only traces `InferenceClient` HTTP calls, not `smolagents`'s multi-step agent loop, `LocalPythonExecutor`, or nested tool calls).
 
 `sentry-smolagents` fills that gap with a drop-in `SmolagentsIntegration` that emits full OpenTelemetry/Sentry GenAI span trees (including **nested tool calls executed inside `CodeAgent`'s Python sandbox**), prevents double `gen_ai.chat` tracing when `OpenAIServerModel` wraps the OpenAI client, and groups multi-turn memory sessions via `gen_ai.conversation.id`.
 
-Using **133 clean live-API runs** (`77` `v1.0-baseline` + `56` `v2.0-optimized`) across **3 open-weight models on Groq** (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) and **5 zero-key live APIs**, we diagnosed 5 concrete failure modes in `v1.0-baseline` and built `v2.0-optimized` — lifting **44 exact matched-pair pass rates from 22.7% to 77.3% (+54.6pp)**, slashing **Wasted Tokens from 62.6% to 18.3%** (**Tokens/PASS -60.9%**, estimated **`$/PASS` -55.8%**), eliminating **100%** of `HTTP 429 OTPM`, `HTTP 413 TPM/ITPM`, `HTTP 400 tool_choice`, and `Max steps` failures, and showing that Hugging Face's *"~30% fewer steps"* claim **flips by model** depending on sequential vs native parallel tool calling and output token overhead.
+Using **133 clean live-API runs** (`77` `v1.0-baseline` + `56` `v2.0-optimized`) across **3 open-weight models on Groq** (`openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) and **5 zero-key live APIs**, we diagnosed 5 concrete failure modes in `v1.0-baseline` and built `v2.0-optimized` — lifting **44 exact matched-pair pass rates from 22.7% to 77.3% (+54.6pp)** (`75.0%` / `42/56` across all clean V2 turns), slashing **Wasted Tokens from 62.6% to 18.3%** (**Tokens/PASS -60.9%**, estimated **`$/PASS` -55.8%**), eliminating **100%** of `HTTP 429 OTPM`, `HTTP 413 TPM/ITPM`, `HTTP 400 tool_choice`, and `Max steps` failures, and showing that Hugging Face's *"~30% fewer steps"* claim holds on sequential models (`gpt-oss-120b`) and breaks down on native parallel tool callers (`qwen/qwen3.8-27b`).
 
 ---
 
@@ -142,7 +142,7 @@ All numbers below come directly from [results/v1.0-baseline/summary.md](results/
 | `qwen/qwen3.8-27b` · `ToolCallingAgent` | 10 | 20.0% → **90.0% (+70.0pp)** | 7 → **1** | 52.7% → **0.0%** | 22,229 → **6,282 (-71.7%)** | 10,504 → **6,282** | $116.59 → **$33.79** |
 | `openai/gpt-oss-20b` · `ToolCallingAgent` | 4 | 0.0% → **50.0% (+50.0pp)** | 4 → **2** | 100.0% → **45.8%** | n/a → 16,049 | n/a → 8,695 | n/a → $26.14 |
 
-*\*Separately, `openai/gpt-oss-20b` routed via V2 `AdaptiveAgent` achieved **4/4 (100.0%)** — rescuing small-model execution from 0% to 100%.*
+*\*Separately, `AdaptiveAgentRouter` avoids the incompatible `gpt-oss-20b CodeAgent` path (`0/4` in V1 due to `HTTP 400 Tool choice is none`) by routing to V2 `ToolCallingAgent`. Across 2 runs of those 4 tasks (`2/4` direct + `4/4` via router), V2 `ToolCallingAgent` on `gpt-oss-20b` scored **6/8 (75.0%)** — the gap between `2/4` and `4/4` reflects single-trial LLM JSON tool-call variance on `n=4`, not the router outperforming `ToolCallingAgent`.*
 
 ### Controlled Same-Model V2 Head-to-Head (`CodeAgent` vs `ToolCallingAgent`, 24 Exact Pairs)
 
@@ -150,8 +150,8 @@ All numbers below come directly from [results/v1.0-baseline/summary.md](results/
 
 | Model | Paired | Code Pass | Tool Pass | Code/Tool Err | Code vs Tool Steps | Code vs Tool Avg Tok | Tool/LLM Call & Avg Out Tok | Verdict on "~30% Fewer Steps" |
 |---|---:|---:|---:|---:|---:|---:|---|---|
-| `openai/gpt-oss-120b` | 14 | **12/14 (85.7%)** | 6/14 (42.9%) | **0 / 8** | 2.07 vs 4.71 (**-56.1%**, `p=0.001`) | 7,107 vs 10,064 (**-29.4%**) | Code `2.69` / `787` vs Tool `0.64` / `448` | **CONFIRMED** (sequential tool caller; Est. `$23.20` vs `$60.12`/10K) |
-| `qwen/qwen3.8-27b` | 10 | 9/10 (90.0%) | 9/10 (90.0%) | **0 / 1** | 2.10 vs 2.00 (**+5.0%**, `p=1.0`) | 6,968 vs **5,653** (**+23.3%**, `p=0.0215`) | Code `2.71` / `431` vs Tool `1.60` / `165` | **REVERSED** (parallel fan-out + 2.6× less output; Est. `$33.79` vs `$44.94`/10K) |
+| `openai/gpt-oss-120b` | 14 | **12/14 (85.7%)** | 6/14 (42.9%) | **0 / 8** | 2.07 vs 4.71 (**-56.1%**, `p=0.001`) | 7,107 vs 10,064 (**-29.4%**) | Code `2.69` / `787` vs Tool `0.64` / `448` | **Confirmed** (`-56.1%` steps & `-29.4%` avg tok cleanest; Est. `$23.20` vs `$60.12`/10K amplified by Tool schema errors) |
+| `qwen/qwen3.8-27b` | 10 | 9/10 (90.0%) | 9/10 (90.0%) | **0 / 1** | 2.10 vs 2.00 (**+5.0%**, `p=1.0`) | 6,968 vs **5,653** (**+23.3%**, `p=0.0215`) | Code `2.71` / `431` vs Tool `1.60` / `165` | **Breaks Down** (step parity `p=1.0`; Tool wins tok/`$` via 4-way fan-out & 2.6× less output; `n=10`, CI `[+2, +2,745]`) |
 | **ALL PAIRED** | **24** | **21/24 (87.5%)** | **15/24 (62.5%)** | **0 / 9** | **2.08 vs 3.58 (-41.9%, `p=0.0129`)** | **7,050 vs 8,226 (-14.3%)** | Code `2.70` / `638` vs Tool `0.86` / `330` | **Tokens/PASS: 8,057 vs 13,162 (-38.8%)** |
 
 ### Root-Cause Elimination (5 Trace-Driven Fixes · Per-Turn Rate)
@@ -229,7 +229,7 @@ This project builds on and gratefully credits:
 - [Sentry Python SDK (`sentry-sdk`)](https://github.com/getsentry/sentry-python) (MIT) — AI Agent Monitoring, `_AgentFrameworkChatGenerationContext`, and `gen_ai.*` span conventions.
 - [Hugging Face `smolagents`](https://github.com/huggingface/smolagents) (Apache-2.0) — `CodeAgent`, `ToolCallingAgent`, `LocalPythonExecutor`, and `OpenAIServerModel`.
 - [OpenAI Python SDK](https://github.com/openai/openai-python) (Apache-2.0), [FastAPI](https://github.com/fastapi/fastapi) (MIT), [Uvicorn](https://github.com/encode/uvicorn) (BSD-3-Clause), [HTTPX](https://github.com/encode/httpx) (BSD-3-Clause), [pytest](https://github.com/pytest-dev/pytest) (MIT).
-- Public APIs & Inference: [Groq Cloud](https://groq.com) (open-weight inference), [PyPI JSON API](https://warehouse.pypa.io/api-reference/json.html), [npm Registry & Downloads API](https://github.com/npm/registry), [Open-Meteo Weather API](https://open-meteo.com/), and [Hacker News Firebase API](https://github.com/HackerNews/API).
+- Public APIs & Inference: [Groq Cloud](https://groq.com) (open-weight inference), [PyPI JSON API](https://docs.pypi.org/api/json/), [npm Registry & Downloads API](https://github.com/npm/registry), [Open-Meteo Weather API](https://open-meteo.com/), and [Hacker News Firebase API](https://github.com/HackerNews/API).
 - UI Polish Methodology: [`unslop`](https://github.com/heydamir/unslop) by Damir Sokolovsky (`@heydamir`, CC BY 4.0) used to refine the FastAPI Web Demo workbench UI.
 
 Licensed under the [MIT License](LICENSE).

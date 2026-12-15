@@ -14,4 +14,4 @@ __all__ = [
     "smolagents_trace_context",
 ]
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"

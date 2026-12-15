@@ -252,9 +252,9 @@ def _should_collect_ai_data(kind: str) -> bool:
         gen_ai = data_collection.get("gen_ai")
         if isinstance(gen_ai, dict) and kind in gen_ai:
             return bool(gen_ai[kind])
-    if "send_default_pii" in options:
+    if options.get("send_default_pii") is not None:
         return bool(options["send_default_pii"])
-    return True
+    return False
 
 
 def _get_model_id(model: Any) -> Optional[str]:

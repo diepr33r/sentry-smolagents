@@ -437,6 +437,13 @@ def test_data_collection_disabled_omits_messages_and_tool_io() -> None:
     assert "gen_ai.tool.input" not in tool_span["attributes"]
     assert "gen_ai.tool.output" not in tool_span["attributes"]
 
+    # Also verify privacy-by-default fallback when neither data_collection nor send_default_pii is configured
+    from sentry_smolagents.integration import _should_collect_ai_data
+
+    with patch.object(sentry_sdk.get_client(), "options", {}):
+        assert _should_collect_ai_data("inputs") is False
+        assert _should_collect_ai_data("outputs") is False
+
 
 def test_standalone_openai_still_traced_and_tool_calling_retry(
     sentry_transport: InMemoryTransport,
